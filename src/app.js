@@ -1,4 +1,3 @@
-'use strict';
 const $=sel=>document.querySelector(sel);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic=name=>`<svg class="icon" aria-hidden="true"><use href="#i${name}"></use></svg>`;
