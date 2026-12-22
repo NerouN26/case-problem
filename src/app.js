@@ -7,7 +7,6 @@ const plural=(n,a,b,c)=>n+' '+(n%100>=11&&n%100<=14?c:n%10===1?a:n%10>=2&&n%10<=
 const cnt=n=>plural(n,'запись','записи','записей');
 const systemsCount=n=>plural(n,'система','системы','систем');
 const clientName=r=>r.source.client||'Без клиента';
-const colors=['#f25a64','#f7a733','#19b69b','#929ab5'];
 const groups=Engine.labels;
 const groupShort=['72 часа','Месяц','Принять риск','Уточнить'];
 const factorIcons=['Globe','BriefcaseBusiness','FileCode2','UsersRound'];
@@ -84,9 +83,9 @@ function wave(){
   let lines='';
   for(let i=0;i<42;i++){
     const t=i/41;
-    lines+=`<path d="M 0 ${194+t*110} C 156 ${190+t*210}, 180 ${70+t*175}, 320 ${145+t*72} S 510 ${130-t*175}, 640 ${10+t*180}" opacity="${.48+.38*Math.cos(4*t)}"/>`;
+    lines+=`<path d="M 0 ${194+t*110} C 156 ${190+t*210}, 180 ${70+t*175}, 320 ${145+t*72} S 510 ${130-t*175}, 640 ${10+t*180}"/>`;
   }
-  return `<svg class="wave" viewBox="0 0 600 240" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="lines"><stop stop-color="#557dff" stop-opacity="0"/><stop offset=".48" stop-color="#608bff" stop-opacity=".5"/><stop offset=".73" stop-color="#94b7ff"/><stop offset="1" stop-color="#52d5ff"/></linearGradient></defs><g stroke="url(#lines)" stroke-width=".92">${lines}</g></svg>`;
+  return `<svg class="wave" viewBox="0 0 600 240" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="lines"><stop/><stop offset=".48"/><stop offset=".73"/><stop offset="1"/></linearGradient></defs><g>${lines}</g></svg>`;
 }
 function badge(group){
   const label=['72 часа','Месяц','Принять риск','Уточнить'][group];
@@ -95,11 +94,18 @@ function badge(group){
 function chart(counts){
   let offset=0;
   const n=counts.filter(x=>x).length;
+  const point=percent=>{
+    const angle=percent*Math.PI/50;
+    return `${100+87*Math.sin(angle)} ${100-87*Math.cos(angle)}`;
+  };
   return `<div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="Распределение записей по приоритету">
     ${counts.map((count,i)=>{
       const part=count*100/scoped.length, gap=n>1?Math.min(part*.25,.75):0;
-      const arc=part?`<circle cx="100" cy="100" r="87" fill="none" stroke="${colors[i]}" stroke-width="23" transform="rotate(-90 100 100)" pathLength="100" stroke-dasharray="${part-gap} ${100-part+gap}" stroke-dashoffset="${-offset-gap/2}" data-group="${i}"><title>${groups[i]} · ${count}</title></circle>`:'';
-      offset+=part;return arc;
+      if(!part)return '';
+      // Две дуги позволяют показать и полную окружность при одной группе.
+      const d=`M ${point(offset+gap/2)} A 87 87 0 0 1 ${point(offset+part/2)} A 87 87 0 0 1 ${point(offset+part-gap/2)}`;
+      offset+=part;
+      return `<path class="g${i}" d="${d}" data-group="${i}"><title>${groups[i]} · ${count}</title></path>`;
     }).join('')}</svg>
     <div><b>${scoped.length}</b>${cnt(scoped.length).split(' ')[1]}</div></div>`;
 }

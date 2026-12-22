@@ -6,7 +6,7 @@ function comparisonView(){
     <p>${modern?'Сначала срочные, затем плановые.':'Только критические оценки от 9,0.'}</p>
     <div class="big">${s.before} ${ic('MoveRight')} ${plan.after}<small>Вышло из группы: ${plan.out}</small></div>
     <p>Критичные системы в интернете в группе «72 часа»</p>
-    <div class="progress"><div style="width:${s.before?plan.after*100/s.before:0}%"></div></div>
+    <progress class="progress" value="${plan.after}" max="${s.before||1}" aria-hidden="true"></progress>
     <div class="metrics"><span>Взято в работу <b>${plan.selected.length} из ${state.limit}</b></span><span>Из них срочных <b>${plan.fixed}</b></span><span>Осталось срочных <b>${plan.urgentLeft}</b></span></div>
     </article>`;
   }

@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Ранжир — приоритизация уязвимостей</title>
-<style>/*STYLE*/</style>
+<link rel="stylesheet" href="Ранжир.css">
 </head>
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><!--ICONS--></defs></svg>
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true"><defs><!--ICONS--></defs></svg>
 <header>
  <div class="wrap top">
   <button class="logo" data-view="queue" aria-label="Ранжир · на главную">
-    <svg viewBox="0 0 38 38" width="36" height="36" fill="none" aria-hidden="true">
-     <path d="M2 25 19 34 36 25 36 30 19 39 2 30Z" transform="translate(0 -2)" fill="#9ab7ff"/>
-     <path d="M2 15 19 24 36 15 36 20 19 29 2 20Z" fill="#5687ff"/>
-     <path d="M2 10 19 1 36 10 19 19Z" fill="#2258f2"/><path d="M19 1 36 10 19 19Z" fill="#1442d5"/>
+    <svg viewBox="0 0 38 38" aria-hidden="true">
+     <path d="M2 23 19 32 36 23 36 28 19 37 2 28Z"/>
+     <path d="M2 15 19 24 36 15 36 20 19 29 2 20Z"/>
+     <path d="M2 10 19 1 36 10 19 19Z"/><path d="M19 1 36 10 19 19Z"/>
     </svg>Ранжир
   </button>
   <nav aria-label="Разделы">
