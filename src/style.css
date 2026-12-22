@@ -31,6 +31,14 @@ nav [aria-current=page]:after,.tabs [aria-pressed=true]:after{content:"";positio
 .picker .icon:last-child{left:auto;right:13px;width:16px}
 .picker select{appearance:none;background:transparent;border:0;height:100%;font-weight:600;padding:0 40px;min-width:183px;max-width:245px;text-overflow:ellipsis}
 .pagehead{margin:31px 0 24px;justify-content:space-between;gap:18px}
+#sourcebar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 18px;font-size:14px;line-height:1.55;color:#425675;padding:11px 16px;margin:0 0 18px;background:#e8efff;border:1px solid #d5e0fa;border-radius:11px}
+.pagehead[hidden]+#sourcebar{margin-top:24px}
+#sourcebar>span{overflow-wrap:anywhere;flex:1 1 400px}
+#sourcebar>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px}
+#sourcebar button{font-size:14px;min-height:27px;color:#1743b3}
+#sourcebar.failed{background:#fff1e0;border-color:#f6cb90;color:#8e3c18}
+@media(max-width:760px){#sourcebar{margin-bottom:13px;font-size:13px;padding:10px 12px}#sourcebar button{font-size:13px}}
+@media print{#sourcebar>div{display:none}}
 h1{font-size:clamp(27px,2.4vw,36px);line-height:1.2;font-weight:700;letter-spacing:-1.15px}
 h2{font-size:21px;letter-spacing:-.46px;line-height:1.28}
 h3{font-size:17px;line-height:1.3}

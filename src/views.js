@@ -54,6 +54,7 @@ function rulesView(){
   <button class="link" data-action="import">${ic('Download')} Скачать примеры CSV</button></section>`;
 }
 function openModal(title,content,wide=false){
+  delete modal.dataset.rowIndex;
   modal.className=wide?'wide':'';
   modal.innerHTML=`<div class="dialogtop"><h2 id="modal-title">${esc(title)}</h2><button class="bare" aria-label="Закрыть" data-action="close">${ic('X')}</button></div><div class="dialogbody">${content}</div>`;
   if(!modal.open)modal.showModal();
@@ -89,6 +90,7 @@ function detail(idx){
     <div class="keyrow"><span>Оценка сканера</span><b>${num(r.score)}</b></div>${facts}
     ${r.total!==null?`<div class="decision finalscore"><b>Итог из 18 баллов</b><strong>${num(r.total)}</strong></div><p>${['13 баллов и выше','От 7 до 13 баллов, не включая 13','Менее 7 баллов'][r.group]} · место в очереди: ${r.rank}</p>`:''}
     <button class="link space" data-view="rules">Правила оценки ${ic('ArrowRight')}</button>`);
+  modal.dataset.rowIndex=String(idx);
 }
 function filterDialog(){
   const sys=new Map(scoped.map(r=>[r.key,[r.source.system_id||'Без ID',clientName(r)].join(' · ')]));

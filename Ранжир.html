@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Ранжир — приоритизация уязвимостей</title>
 <style>*{box-sizing:border-box}
 :root{--ink:#131f38;--muted:#66748c;--line:#e4e9f1;--blue:#245bec;--bg:#f4f6fb;--gray:#f8f9fc;--radius:17px;font:15px/1.45 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
@@ -38,6 +38,14 @@ nav [aria-current=page]:after,.tabs [aria-pressed=true]:after{content:"";positio
 .picker .icon:last-child{left:auto;right:13px;width:16px}
 .picker select{appearance:none;background:transparent;border:0;height:100%;font-weight:600;padding:0 40px;min-width:183px;max-width:245px;text-overflow:ellipsis}
 .pagehead{margin:31px 0 24px;justify-content:space-between;gap:18px}
+#sourcebar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 18px;font-size:14px;line-height:1.55;color:#425675;padding:11px 16px;margin:0 0 18px;background:#e8efff;border:1px solid #d5e0fa;border-radius:11px}
+.pagehead[hidden]+#sourcebar{margin-top:24px}
+#sourcebar>span{overflow-wrap:anywhere;flex:1 1 400px}
+#sourcebar>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px}
+#sourcebar button{font-size:14px;min-height:27px;color:#1743b3}
+#sourcebar.failed{background:#fff1e0;border-color:#f6cb90;color:#8e3c18}
+@media(max-width:760px){#sourcebar{margin-bottom:13px;font-size:13px;padding:10px 12px}#sourcebar button{font-size:13px}}
+@media print{#sourcebar>div{display:none}}
 h1{font-size:clamp(27px,2.4vw,36px);line-height:1.2;font-weight:700;letter-spacing:-1.15px}
 h2{font-size:21px;letter-spacing:-.46px;line-height:1.28}
 h3{font-size:17px;line-height:1.3}
@@ -396,13 +404,14 @@ code{font-size:13px;white-space:normal;overflow-wrap:anywhere}
  </div>
 </header>
 <main class="wrap">
- <section class="pagehead">
+ <section class="pagehead" hidden>
    <h1 id="page-title"></h1>
    <div class="tools">
      <label class="picker"><svg class="icon" aria-hidden="true"><use href="#iBuilding2"></use></svg><select id="client" aria-label="Фильтр по клиенту"></select><svg class="icon" aria-hidden="true"><use href="#iChevronDown"></use></svg></label>
      <button class="btn blue" id="export" data-action="export"><svg class="icon" aria-hidden="true"><use href="#iDownload"></use></svg> Экспорт CSV</button>
    </div>
  </section>
+ <div id="sourcebar" aria-live="polite">Загрузка данных…</div>
  <div id="body"></div>
  <footer><span id="foot"></span><button class="link" data-action="import"><svg class="icon" aria-hidden="true"><use href="#iDatabase"></use></svg> Управление данными</button></footer>
 </main>
@@ -671,14 +680,36 @@ function opt(value,label,isSelected=false){
 function resetFilters(){
   Object.assign(state,{page:1,group:-1,q:'',filters:{},issue:'',sort:'rank',direction:1});
 }
-function load(data,name){
+function load(data,name,keepView=false){
   const evaluated=Engine.rank(data.scan,data.systems);
+  const selected=keepView && state.client!=='*'?clients[+state.client]:null;
+  const searchFocus=document.activeElement===$('#search') && !!$('#search');
+  const caret=searchFocus?[$('#search').selectionStart,$('#search').selectionEnd]:null;
+  const active=modal.open && modal.dataset.rowIndex!==undefined?scoped.find(r=>r.idx===+modal.dataset.rowIndex):null;
   db=data; ranked=evaluated; sourceName=name;
   clients=[...new Set(ranked.map(r=>r.source.client))].sort((a,b)=>a.localeCompare(b,'ru'));
   $('#client').innerHTML=opt('*','Все клиенты')+clients.map((client,i)=>opt(i,client||'Без клиента')).join('');
-  state.view='queue'; state.client='*'; state.limit=10;resetFilters();
+  if(!keepView){
+    state.view='queue';state.client='*';state.limit=10;resetFilters();
+  }else if(selected!==null){
+    const index=clients.indexOf(selected);
+    state.client=index<0?'*':String(index);
+    if(index<0)resetFilters();
+  }
+  $('#client').value=state.client;
+  $('.pagehead').hidden=false;
   $('#mode').innerHTML=ic('Database')+esc(name);
   render();
+  if(caret && $('#search')){
+    $('#search').focus({preventScroll:true});
+    $('#search').setSelectionRange(...caret);
+  }
+  if(active){
+    const same=scoped.filter(r=>r.key===active.key && r.source.vuln_id===active.source.vuln_id && r.source.service===active.source.service);
+    if(same.length===1 && active.source.vuln_id && active.source.system_id){
+      const top=modal.scrollTop;detail(same[0].idx);modal.scrollTop=top;
+    }else modal.close();
+  }
 }
 function render(){
   scoped=ranked.filter(r=>state.client==='*'||r.source.client===clients[+state.client]).map((r,index)=>({...r,rank:r.group===3?null:index+1}));
@@ -901,6 +932,7 @@ function rulesView(){
   <button class="link" data-action="import">${ic('Download')} Скачать примеры CSV</button></section>`;
 }
 function openModal(title,content,wide=false){
+  delete modal.dataset.rowIndex;
   modal.className=wide?'wide':'';
   modal.innerHTML=`<div class="dialogtop"><h2 id="modal-title">${esc(title)}</h2><button class="bare" aria-label="Закрыть" data-action="close">${ic('X')}</button></div><div class="dialogbody">${content}</div>`;
   if(!modal.open)modal.showModal();
@@ -936,6 +968,7 @@ function detail(idx){
     <div class="keyrow"><span>Оценка сканера</span><b>${num(r.score)}</b></div>${facts}
     ${r.total!==null?`<div class="decision finalscore"><b>Итог из 18 баллов</b><strong>${num(r.total)}</strong></div><p>${['13 баллов и выше','От 7 до 13 баллов, не включая 13','Менее 7 баллов'][r.group]} · место в очереди: ${r.rank}</p>`:''}
     <button class="link space" data-view="rules">Правила оценки ${ic('ArrowRight')}</button>`);
+  modal.dataset.rowIndex=String(idx);
 }
 function filterDialog(){
   const sys=new Map(scoped.map(r=>[r.key,[r.source.system_id||'Без ID',clientName(r)].join(' · ')]));
@@ -948,7 +981,9 @@ function filterDialog(){
 }
 
 function importDialog(){
-  openModal('Загрузить данные',`<p>Выберите две таблицы. Файлы обрабатываются в браузере и действуют до обновления страницы.</p>
+  openModal('Загрузить данные',`${canLink?`<button class="btn" data-action="link">${ic('Database')} Подключить папку</button>
+   <p>Для автообновления выберите папку с файлами «Сканер.csv» и «Паспорта.csv». Приложение только читает эти два файла.</p>`:''}
+   <p>Форма ниже загружает разовую копию. После правок её нужно загрузить ещё раз.</p>
    <form id="importform">
    <label>1. Выгрузка сканера<input type="file" id="scan-file" accept=".csv,text/csv" required></label>
    <button class="link" type="button" data-action="scan">${ic('Download')} Пример выгрузки · 360 записей</button>
@@ -971,20 +1006,12 @@ function importDialog(){
   $('#importform').onsubmit=async e=>{
     e.preventDefault();
     const form=e.target,submit=form.querySelector('button[type=submit]'),err=$('#importError');
-    const read=async(selector,kind)=>{
-      const file=$(selector).files[0];
-      if(file.size>8*1024*1024)throw new Error('Для учебного приложения выберите CSV до 8 МБ.');
-      const bytes=await file.arrayBuffer();
-      let text;
-      try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
-      catch{text=new TextDecoder('windows-1251').decode(bytes);}
-      return Engine.parseCSV(text,kind);
-    };
+    const read=async(selector,kind)=>Engine.parseCSV(await readText($(selector).files[0]),kind);
     try{
       submit.disabled=true;
       const [scan,systems]=await Promise.all([read('#scan-file','scan'),$('#no-passports').checked?[]:read('#sys-file','systems')]);
       if(!form.isConnected||!modal.open)return;
-      load({scan,systems},'Свои данные');
+      useSnapshot({scan,systems});
       modal.close();window.scrollTo(0,0);
       toast('Загружено: '+cnt(scan.length)+'. Уточнить: '+ranked.filter(r=>r.group===3).length+'.');
     }catch(error){err.textContent=error.message;err.hidden=false;}
@@ -1012,6 +1039,7 @@ function exportCSV(){
 }
 function navigate(view){
   if(modal.open)modal.close();
+  if(!db){importDialog();return;}
   state.view=view;render();window.scrollTo(0,0);
 }
 function scrollTable(){
@@ -1054,12 +1082,181 @@ document.addEventListener('click',e=>{
     case 'filters': filterDialog();break;
     case 'clearExtra': modal.close();state.filters={};state.issue='';state.page=1;table();break;
     case 'why': openModal('Факторы приоритета',factorKey()+'<p>Цветной значок обозначает подтверждённый фактор, серый — его отсутствие. Знак вопроса указывает на отсутствие сведений. Откройте запись для подробного расчёта.</p><button class="link space" data-view="rules">Все правила '+ic('ArrowRight')+'</button>');break;
-    case 'demo': load(makeDemo(),'Учебные данные');modal.close();window.scrollTo(0,0);toast('Учебный набор восстановлен');break;
+    case 'demo': useDemo();modal.close();window.scrollTo(0,0);toast('Учебный набор восстановлен');break;
+    case 'link': chooseFolder();break;
+    case 'site': beginLive(null);break;
+    case 'refresh': refreshLive(true);break;
     case 'scan': download('Сканер.csv',Engine.csv(makeDemo().scan,Engine.scanFields));break;
     case 'systems': download('Паспорта.csv',Engine.csv(makeDemo().systems,Engine.sysFields));break;
   }
 });
-load(makeDemo(),'Учебные данные');
+
+// Источники данных: папка с разрешением на чтение, CSV рядом с веб-страницей,
+// разовый импорт для текущей вкладки или встроенный учебный пример.
+const canLink=typeof window.showDirectoryPicker==='function';
+const onSite=location.protocol==='http:'||location.protocol==='https:';
+const storageKey='rangir:v1:'+location.pathname;
+const fileNames=['Сканер.csv','Паспорта.csv'];
+const maxSize=8*1024*1024;
+let live=null, selection=0, storageWarning='';
+const sourceBar=$('#sourcebar');
+function sourceStatus(message,failed=false){
+  const button=(action,label)=>`<button class="link" data-action="${action}">${label}</button>`;
+  const actions=[];
+  if(live)actions.push(button('refresh',live.permission?'Разрешить чтение':'Обновить сейчас'));
+  if(canLink)actions.push(button('link',live?.folder?'Сменить папку':'Подключить папку'));
+  if(onSite&&(!live||live.folder))actions.push(button('site','CSV сайта'));
+  if(failed||!canLink&&!live)actions.push(button('import','Загрузить CSV'));
+  if(live||sourceName==='Свои данные')actions.push(button('demo','Учебный набор'));
+  sourceBar.classList.toggle('failed',failed);
+  sourceBar.innerHTML=`<span>${esc(message)} ${esc(storageWarning)}</span><div>${actions.join('')}</div>`;
+}
+async function readText(file){
+  if(file.size>maxSize)throw new Error('Для учебного приложения выберите CSV до 8 МБ.');
+  const bytes=await file.arrayBuffer();
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+  catch{return new TextDecoder('windows-1251').decode(bytes);}
+}
+// В IndexedDB хранится только ссылка на папку, без содержимого таблиц.
+function folderStore(action,value){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('rangir-links',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('folders');
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      const db=req.result;
+      try{
+        const tx=db.transaction('folders',action==='get'?'readonly':'readwrite');
+        const store=tx.objectStore('folders');
+        const op=action==='put'?store.put(value,storageKey):store[action](storageKey);
+        tx.oncomplete=()=>resolve(op.result);
+        tx.onabort=()=>reject(tx.error);
+      }catch(err){reject(err);}
+      finally{db.close();}
+    };
+  });
+}
+function clearSource(){
+  live=null;selection++;storageWarning='';
+  try{sessionStorage.removeItem(storageKey);}catch{}
+  folderStore('delete').catch(()=>{});
+}
+function useDemo(){
+  clearSource();
+  load(makeDemo(),'Учебные данные');
+  sourceStatus(canLink?'Встроенный пример. Для обновления оценок из CSV подключите папку с таблицами.':'Встроенный пример. Для чтения изменений загрузите CSV заново.');
+}
+function useSnapshot(data){
+  load(data,'Свои данные');
+  clearSource();
+  try{sessionStorage.setItem(storageKey,JSON.stringify(data));}
+  catch{storageWarning='Браузер не смог сохранить копию для перезагрузки.';}
+  sourceStatus('Разовая копия CSV. После правок загрузите файлы повторно.'+(canLink?' Для автообновления подключите папку.':''));
+}
+async function chooseFolder(){
+  try{
+    const dir=await window.showDirectoryPicker({mode:'read',id:'rangir-csv'});
+    if(modal.open)modal.close();
+    beginLive(dir);
+  }catch(err){
+    if(err.name==='AbortError')return;
+    const message='Не удалось открыть папку. Разрешите чтение или выберите файлы вручную.';
+    if(modal.open && $('#importError')){
+      $('#importError').textContent=message;$('#importError').hidden=false;
+    }else sourceStatus(message,true);
+  }
+}
+function beginLive(folder,restore=false){
+  if(!restore)clearSource();
+  live={folder,previous:null,busy:false,permission:false,persisted:restore};
+  sourceStatus('Читаем «Сканер.csv» и «Паспорта.csv»…');
+  return refreshLive();
+}
+async function readSource(folder,name){
+  if(folder){
+    // Каждое чтение получает новый File, даже если Excel заменил старый файл.
+    try{
+      const handle=await folder.getFileHandle(name);
+      return await readText(await handle.getFile());
+    }catch(err){
+      if(err.name==='NotFoundError')throw new Error('В папке нет файла «'+name+'». Проверьте имя и расширение.');
+      if(err.name==='NotReadableError')throw new Error('Не удалось прочитать «'+name+'». Сохраните изменения и закройте файл в Excel.');
+      throw err;
+    }
+  }
+  const url=new URL(name,location.href);
+  const response=await fetch(url,{cache:'no-store',mode:'same-origin',redirect:'error',signal:AbortSignal.timeout(9000)});
+  if(!response.ok)throw new Error('Сайт не отдал «'+name+'» (HTTP '+response.status+').');
+  if(Number(response.headers.get('content-length'))>maxSize)throw new Error('Файл «'+name+'» больше 8 МБ.');
+  return readText(await response.blob());
+}
+async function refreshLive(manual=false){
+  const src=live;
+  if(!src || src.busy || (!manual && (src.permission||document.hidden)))return;
+  src.busy=true;
+  const folder=src.folder;
+  try{
+    if(folder){
+      const mode={mode:'read'};
+      const access=manual?await folder.requestPermission(mode):await folder.queryPermission(mode);
+      if(access!=='granted'){
+        src.permission=true;
+        throw new Error('Для чтения CSV из папки «'+folder.name+'» нужно разрешение браузера.');
+      }
+      src.permission=false;
+    }
+    const pair=await Promise.all(fileNames.map(name=>readSource(folder,name)));
+    if(live!==src)return;
+    const changed=!src.previous||pair.some((text,i)=>text!==src.previous[i]);
+    if(changed){
+      const data={scan:Engine.parseCSV(pair[0],'scan'),systems:Engine.parseCSV(pair[1],'systems')};
+      const refresh=!!src.previous;
+      load(data,folder?'CSV из папки':'CSV сайта',refresh);
+      src.previous=pair;
+      if(refresh)toast('Оценки и очередь обновлены');
+      if(folder&&!src.persisted){
+        src.persisted=true;
+        try{await folderStore('put',folder);}
+        catch{if(live===src)storageWarning='После перезагрузки подключите папку заново.';}
+      }
+    }
+    if(live!==src)return;
+    if(manual&&!changed)toast('Проверено. Изменений в CSV нет.');
+    if(changed||manual||src.failed||!src.status){
+      const label=folder?'Папка «'+folder.name+'»':'Таблицы сайта';
+      src.status=label+' · Автообновление каждые '+(folder?'2 секунды':'10 секунд')+' · Данные на '+new Date().toLocaleTimeString('ru-RU');
+      sourceStatus(src.status);
+    }
+    src.failed=false;
+  }catch(err){
+    if(live!==src)return;
+    src.failed=true;
+    if(err.name==='NotAllowedError')src.permission=true;
+    const what=src.permission?'Разрешите чтение папки или подключите её заново.':
+      err.name==='TypeError'||err.name==='TimeoutError'?'Не удалось получить таблицы. Проверьте доступ к файлам.':err.message;
+    const message=what+(db?' Показаны предыдущие данные.':' Очередь не загружена.');
+    if(src.error!==message||!sourceBar.classList.contains('failed'))sourceStatus(message,true);
+    src.error=message;
+  }finally{src.busy=false;src.lastCheck=Date.now();}
+}
+async function startData(){
+  const initial=selection;
+  try{
+    const data=sessionStorage.getItem(storageKey);
+    if(data){useSnapshot(JSON.parse(data));return;}
+  }catch{}
+  let folder;
+  if(canLink)try{folder=await folderStore('get');}catch{}
+  if(initial!==selection)return;
+  if(folder||onSite)return beginLive(folder||null,true);
+  useDemo();
+}
+setInterval(()=>{
+  if(live && Date.now()-(live.lastCheck||0)>=(live.folder?1950:9950))refreshLive();
+},500);
+window.addEventListener('focus',()=>refreshLive());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLive();});
+startData();
 
 </script>
 <!--

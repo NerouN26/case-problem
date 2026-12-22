@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Ранжир — приоритизация уязвимостей</title>
 <style>/*STYLE*/</style>
 </head>
@@ -27,13 +27,14 @@
  </div>
 </header>
 <main class="wrap">
- <section class="pagehead">
+ <section class="pagehead" hidden>
    <h1 id="page-title"></h1>
    <div class="tools">
      <label class="picker">@@Building2@@<select id="client" aria-label="Фильтр по клиенту"></select>@@ChevronDown@@</label>
      <button class="btn blue" id="export" data-action="export">@@Download@@ Экспорт CSV</button>
    </div>
  </section>
+ <div id="sourcebar" aria-live="polite">Загрузка данных…</div>
  <div id="body"></div>
  <footer><span id="foot"></span><button class="link" data-action="import">@@Database@@ Управление данными</button></footer>
 </main>

@@ -1,5 +1,7 @@
 function importDialog(){
-  openModal('Загрузить данные',`<p>Выберите две таблицы. Файлы обрабатываются в браузере и действуют до обновления страницы.</p>
+  openModal('Загрузить данные',`${canLink?`<button class="btn" data-action="link">${ic('Database')} Подключить папку</button>
+   <p>Для автообновления выберите папку с файлами «Сканер.csv» и «Паспорта.csv». Приложение только читает эти два файла.</p>`:''}
+   <p>Форма ниже загружает разовую копию. После правок её нужно загрузить ещё раз.</p>
    <form id="importform">
    <label>1. Выгрузка сканера<input type="file" id="scan-file" accept=".csv,text/csv" required></label>
    <button class="link" type="button" data-action="scan">${ic('Download')} Пример выгрузки · 360 записей</button>
@@ -22,20 +24,12 @@ function importDialog(){
   $('#importform').onsubmit=async e=>{
     e.preventDefault();
     const form=e.target,submit=form.querySelector('button[type=submit]'),err=$('#importError');
-    const read=async(selector,kind)=>{
-      const file=$(selector).files[0];
-      if(file.size>8*1024*1024)throw new Error('Для учебного приложения выберите CSV до 8 МБ.');
-      const bytes=await file.arrayBuffer();
-      let text;
-      try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
-      catch{text=new TextDecoder('windows-1251').decode(bytes);}
-      return Engine.parseCSV(text,kind);
-    };
+    const read=async(selector,kind)=>Engine.parseCSV(await readText($(selector).files[0]),kind);
     try{
       submit.disabled=true;
       const [scan,systems]=await Promise.all([read('#scan-file','scan'),$('#no-passports').checked?[]:read('#sys-file','systems')]);
       if(!form.isConnected||!modal.open)return;
-      load({scan,systems},'Свои данные');
+      useSnapshot({scan,systems});
       modal.close();window.scrollTo(0,0);
       toast('Загружено: '+cnt(scan.length)+'. Уточнить: '+ranked.filter(r=>r.group===3).length+'.');
     }catch(error){err.textContent=error.message;err.hidden=false;}
@@ -63,6 +57,7 @@ function exportCSV(){
 }
 function navigate(view){
   if(modal.open)modal.close();
+  if(!db){importDialog();return;}
   state.view=view;render();window.scrollTo(0,0);
 }
 function scrollTable(){
@@ -105,9 +100,11 @@ document.addEventListener('click',e=>{
     case 'filters': filterDialog();break;
     case 'clearExtra': modal.close();state.filters={};state.issue='';state.page=1;table();break;
     case 'why': openModal('Факторы приоритета',factorKey()+'<p>Цветной значок обозначает подтверждённый фактор, серый — его отсутствие. Знак вопроса указывает на отсутствие сведений. Откройте запись для подробного расчёта.</p><button class="link space" data-view="rules">Все правила '+ic('ArrowRight')+'</button>');break;
-    case 'demo': load(makeDemo(),'Учебные данные');modal.close();window.scrollTo(0,0);toast('Учебный набор восстановлен');break;
+    case 'demo': useDemo();modal.close();window.scrollTo(0,0);toast('Учебный набор восстановлен');break;
+    case 'link': chooseFolder();break;
+    case 'site': beginLive(null);break;
+    case 'refresh': refreshLive(true);break;
     case 'scan': download('Сканер.csv',Engine.csv(makeDemo().scan,Engine.scanFields));break;
     case 'systems': download('Паспорта.csv',Engine.csv(makeDemo().systems,Engine.sysFields));break;
   }
 });
-load(makeDemo(),'Учебные данные');

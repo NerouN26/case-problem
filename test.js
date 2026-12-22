@@ -133,3 +133,54 @@ test('Контроль всех 360 строк и пересекающихся �
   assert.equal(ranked.filter(x=>x.group!==3&&x.flags.published===null).length,23);
   assert.equal(new Set(ranked.map(x=>x.idx)).size,360);
 });
+
+// Имитируем только окружение браузера. Парсер, пересчёт и код обновления настоящие.
+function syncFixture(){
+  const vm=require('node:vm');
+  const code=require('node:fs').readFileSync(require.resolve('./src/sync.js'),'utf8');
+  const bar={classList:{toggle(){},contains(){return false;}}};
+  const files={'Сканер.csv':E.csv([scan],E.scanFields),'Паспорта.csv':E.csv([passport],E.sysFields)};
+  const folder={
+    name:'Тест',queryPermission:async()=>'granted',
+    getFileHandle:async name=>({getFile:async()=>new Blob([files[name]])})
+  };
+  const ctx=vm.createContext({
+    window:{addEventListener(){}},document:{hidden:false,addEventListener(){}},
+    location:{protocol:'file:',pathname:'/test'},sessionStorage:{removeItem(){}},
+    $:()=>bar,esc:String,Engine:E,TextDecoder,makeDemo:()=>demo,sourceName:'',db:null,
+    setInterval(){},toast(){},runs:0,
+    load(data,name){ctx.rows=E.rank(data.scan,data.systems);ctx.db=data;ctx.sourceName=name;ctx.runs++;}
+  });
+  vm.runInContext(code,ctx);
+  return {ctx,files,bar,folder};
+}
+test('Новая оценка в CSV сразу меняет приоритет, одинаковый размер файла не мешает',async()=>{
+  const {ctx,files,folder}=syncFixture();
+  await ctx.beginLive(folder,true);
+  assert.equal(ctx.rows[0].group,1);
+  const before=ctx.runs;
+  await ctx.refreshLive();assert.equal(ctx.runs,before);
+  files['Сканер.csv']=E.csv([{...scan,score:'2.0'}],E.scanFields);
+  await ctx.refreshLive();
+  assert.equal(ctx.rows[0].total,2);
+  assert.equal(ctx.rows[0].group,2);
+  files['Паспорта.csv']=E.csv([{...passport,internet:'да',critical:'да'}],E.sysFields);
+  await ctx.refreshLive();
+  assert.equal(ctx.rows[0].total,7);
+  assert.equal(ctx.rows[0].group,1);
+});
+test('Ошибка чтения не подменяет оценки. Восстановление и отключение папки',async()=>{
+  const {ctx,files,folder,bar}=syncFixture();
+  await ctx.beginLive(folder,true);
+  files['Сканер.csv']='';
+  await ctx.refreshLive();
+  assert.match(bar.innerHTML,/Показаны предыдущие данные/);
+  assert.equal(ctx.rows[0].score,7);
+  files['Сканер.csv']=E.csv([{...scan,score:'9,9'}],E.scanFields);
+  await ctx.refreshLive();
+  assert.equal(ctx.rows[0].score,9.9);
+  assert.doesNotMatch(bar.innerHTML,/Показаны предыдущие данные/);
+  ctx.useDemo();
+  await ctx.refreshLive();
+  assert.equal(ctx.rows.length,360);
+});

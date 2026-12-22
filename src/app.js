@@ -33,14 +33,36 @@ function opt(value,label,isSelected=false){
 function resetFilters(){
   Object.assign(state,{page:1,group:-1,q:'',filters:{},issue:'',sort:'rank',direction:1});
 }
-function load(data,name){
+function load(data,name,keepView=false){
   const evaluated=Engine.rank(data.scan,data.systems);
+  const selected=keepView && state.client!=='*'?clients[+state.client]:null;
+  const searchFocus=document.activeElement===$('#search') && !!$('#search');
+  const caret=searchFocus?[$('#search').selectionStart,$('#search').selectionEnd]:null;
+  const active=modal.open && modal.dataset.rowIndex!==undefined?scoped.find(r=>r.idx===+modal.dataset.rowIndex):null;
   db=data; ranked=evaluated; sourceName=name;
   clients=[...new Set(ranked.map(r=>r.source.client))].sort((a,b)=>a.localeCompare(b,'ru'));
   $('#client').innerHTML=opt('*','Все клиенты')+clients.map((client,i)=>opt(i,client||'Без клиента')).join('');
-  state.view='queue'; state.client='*'; state.limit=10;resetFilters();
+  if(!keepView){
+    state.view='queue';state.client='*';state.limit=10;resetFilters();
+  }else if(selected!==null){
+    const index=clients.indexOf(selected);
+    state.client=index<0?'*':String(index);
+    if(index<0)resetFilters();
+  }
+  $('#client').value=state.client;
+  $('.pagehead').hidden=false;
   $('#mode').innerHTML=ic('Database')+esc(name);
   render();
+  if(caret && $('#search')){
+    $('#search').focus({preventScroll:true});
+    $('#search').setSelectionRange(...caret);
+  }
+  if(active){
+    const same=scoped.filter(r=>r.key===active.key && r.source.vuln_id===active.source.vuln_id && r.source.service===active.source.service);
+    if(same.length===1 && active.source.vuln_id && active.source.system_id){
+      const top=modal.scrollTop;detail(same[0].idx);modal.scrollTop=top;
+    }else modal.close();
+  }
 }
 function render(){
   scoped=ranked.filter(r=>state.client==='*'||r.source.client===clients[+state.client]).map((r,index)=>({...r,rank:r.group===3?null:index+1}));
