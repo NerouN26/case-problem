@@ -1,0 +1,260 @@
+/* Состояние кнопки соответствует доступному действию: луна включает тёмное оформление. */
+.theme-toggle{
+  display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:50%;
+  color:#526683;margin-right:-5px
+}
+.theme-toggle .icon{grid-area:1/1;width:23px;height:23px;stroke-width:1.9}
+.theme-toggle:hover{background:#eff4ff;color:var(--blue)}
+.theme-toggle .sun{opacity:0;transform:rotate(-60deg) scale(.5)}
+.theme-toggle[aria-pressed=true] .moon{opacity:0;transform:rotate(55deg) scale(.5)}
+.theme-toggle[aria-pressed=true] .sun{opacity:1;transform:none;color:#ffd675}
+@media(prefers-reduced-motion:no-preference){
+  .theme-toggle .icon{transition:opacity .2s,transform .28s var(--ease-out-3)}
+  ::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){
+    animation-duration:260ms;animation-timing-function:ease-in-out
+  }
+  /* Запасной переход для браузеров без View Transitions. */
+  /* Текст и градиент строки должны меняться синхронно. */
+  html.theme-switching .main-table tr[data-row]{color:var(--ink)}
+  html.theme-switching,
+  html.theme-switching :is(header,.card,.btn,.combo,.tabs button,.search,.legendrow,th,.system-card,.limits,.pages button){
+    transition:background-color .24s,color .24s,border-color .24s,box-shadow .24s
+  }
+}
+@media(max-width:1000px){
+  .theme-toggle{width:35px;height:38px;margin-right:0}
+  .theme-toggle .icon{width:21px;height:21px}
+}
+@media(min-width:761px) and (max-width:820px){
+  .top{gap:10px}
+  .top nav button{gap:4px;padding-inline:5px}
+  .right{gap:4px}
+}
+@media(max-width:370px){
+  .top .theme-toggle{width:32px}
+  .top .logo{font-size:19px;gap:4px}
+  .top .logo svg{width:25px}
+  .top .upload{padding-inline:7px;gap:5px}
+}
+@media(max-width:345px){
+  .top .upload .icon{display:none}
+  .right{gap:2px}
+}
+
+/* Печать остаётся светлой независимо от темы экрана. */
+@media screen{
+  :root[data-theme=dark]{
+    color-scheme:dark;
+    --bg:#0d1421;--surface:#161f30;--raised:#1d293d;--field:#111b2b;
+    --hover:#25354e;--line:#2c394f;--border:#3b4b66;--gray:#202e44;
+    --ink:#f1f5ff;--muted:#b1bfd6;--secondary:#c8d4e9;
+    --blue:#96b9ff;--accent-bg:#213961;--action:#2d5deb;--focus:#9abfff;
+  }
+
+  /* Панель разделов и кнопки */
+  :root[data-theme=dark] header{background:#121c2c}
+  :root[data-theme=dark] .logo path:nth-child(3){fill:#5685ff}
+  :root[data-theme=dark] .logo path:nth-child(4){fill:#426df2}
+  :root[data-theme=dark] nav button,
+  :root[data-theme=dark] .theme-toggle,
+  :root[data-theme=dark] .help-button{color:var(--secondary)}
+  :root[data-theme=dark] nav button:hover,
+  :root[data-theme=dark] .help-button:hover,
+  :root[data-theme=dark] .theme-toggle:hover{
+    color:var(--blue);background:#21314b
+  }
+  :root[data-theme=dark] nav [aria-current=page]{color:#a7c7ff;background:linear-gradient(transparent,#243758)}
+  :root[data-theme=dark] nav [aria-current=page] .navline{background:#79a5ff}
+  :root[data-theme=dark] #mode i{background:#a2b3d0}
+  :root[data-theme=dark] .card{background-color:var(--surface);box-shadow:0 3px 14px #04091416}
+  :root[data-theme=dark] .btn:not(.blue,.danger,.upload),
+  :root[data-theme=dark] .combo,
+  :root[data-theme=dark] .mobile-sort,
+  :root[data-theme=dark] #quick-folder,
+  :root[data-theme=dark] #filters{
+    background:var(--raised);border-color:var(--border);color:var(--ink);box-shadow:0 1px 2px #03071321
+  }
+  :root[data-theme=dark] .btn:not(.blue,.danger,.upload):hover,
+  :root[data-theme=dark] .combo:hover,
+  :root[data-theme=dark] #quick-folder:hover,
+  :root[data-theme=dark] #filters:hover{
+    color:#fff;background:var(--hover);border-color:#617795
+  }
+  :root[data-theme=dark] .btn.blue,
+  :root[data-theme=dark] .pages button.on,
+  :root[data-theme=dark] .limits button[aria-pressed=true]{
+    background:var(--action);border-color:#517ff3;color:white;box-shadow:0 2px 6px #050e291a
+  }
+  :root[data-theme=dark] .btn.blue:hover{background:#365ff0;border-color:#789aff}
+  :root[data-theme=dark] .btn.danger{background:#c72741;border-color:#e44f66}
+  :root[data-theme=dark] .btn.danger:hover{background:#b8243a}
+  :root[data-theme=dark] .btn.upload{box-shadow:0 2px 7px #02050833}
+  :root[data-theme=dark] .btn.upload:hover{box-shadow:0 0 0 3px #beff6418}
+  :root[data-theme=dark] .combo .icon{color:var(--muted)}
+  :root[data-theme=dark] .combo[aria-expanded=true],
+  :root[data-theme=dark] .combo:focus-visible,
+  :root[data-theme=dark] .search:focus-within{
+    border-color:var(--focus);box-shadow:0 0 0 3px #75a8ff21
+  }
+  :root[data-theme=dark] .combo[aria-expanded=true] .icon{color:var(--blue)}
+  :root[data-theme=dark] .drop-panel,
+  :root[data-theme=dark] .ui-tip{
+    color:var(--ink);background:#1c293e;border-color:#384b69;box-shadow:0 14px 28px #02060f60
+  }
+  :root[data-theme=dark] .drop-panel [role=option]{color:#d8e5fb}
+  :root[data-theme=dark] .drop-panel [aria-selected=true]{color:#b6d2ff;background:#263f68}
+  :root[data-theme=dark] .drop-panel .highlight[role=option]{color:#fff;background:#315185}
+  :root[data-theme=dark] #sourcebar{background:#172841;border-color:#304767;color:var(--secondary)}
+  :root[data-theme=dark] #sourcebar button,
+  :root[data-theme=dark] footer .link,
+  :root[data-theme=dark] .summary-toggle{color:var(--blue)}
+  :root[data-theme=dark] #sourcebar.failed,
+  :root[data-theme=dark] .notice,
+  :root[data-theme=dark] #importError{color:#ffdaa4;background:#422f20;border-color:#80512f}
+  :root[data-theme=dark] #toast{color:#eaf2ff;background:#273957;border:1px solid #536a8d;box-shadow:0 6px 26px #070d18aa}
+
+  /* Сводка и переключатели групп */
+  :root[data-theme=dark] .g0{--dot:#ff657c;--fg:#ff9eae;--light:#442536}
+  :root[data-theme=dark] .g1{--dot:#ffb74d;--fg:#ffcd79;--light:#403221}
+  :root[data-theme=dark] .g2{--dot:#51d695;--fg:#77ebae;--light:#163d34}
+  :root[data-theme=dark] .g3{--dot:#9caac4;--fg:#cbd6eb;--light:#303c50}
+  :root[data-theme=dark] .legendrow{border-color:var(--line)}
+  :root[data-theme=dark] .legendrow>span:last-child{color:var(--secondary)}
+  :root[data-theme=dark] .legendrow:is(:hover,[aria-pressed=true]) b{background:#07102164;box-shadow:none}
+  :root[data-theme=dark] .legendrow[aria-pressed=true] i{box-shadow:0 0 0 4px #ffffff12}
+  :root[data-theme=dark] .prediction{
+    background:radial-gradient(ellipse at 115% 110%,#3155b2 0%,transparent 60%),
+      radial-gradient(ellipse at 78% -120%,#3860cb 0%,transparent 67%),
+      linear-gradient(115deg,#18294c,#193881 66%,#22469e);
+    box-shadow:inset 0 0 0 1px #588dff40
+  }
+  :root[data-theme=dark] .prediction .btn:not(.blue,.danger,.upload){
+    color:#f1f6ff;background:#19346e;border:1px solid #8aacf394
+  }
+  :root[data-theme=dark] .prediction .btn:not(.blue,.danger,.upload):hover{background:#2b50a9;border-color:#b1ccff}
+  :root[data-theme=dark] .tabs button{color:var(--secondary)}
+  :root[data-theme=dark] .tabs small{color:#c3d0e7;background:#27344b}
+  :root[data-theme=dark] .tabs button:hover{background:var(--hover);color:#fff}
+  :root[data-theme=dark] .tabs button[aria-pressed=true]{background:var(--light,var(--accent-bg));color:var(--fg,#b7d1ff)}
+  :root[data-theme=dark] .tabs [aria-pressed=true] small{background:#080f1c59;color:inherit;box-shadow:none}
+  :root[data-theme=dark] .search{background:var(--field);border-color:var(--border);color:var(--muted)}
+  :root[data-theme=dark] .search:focus-within{border-color:var(--focus)}
+  :root[data-theme=dark] .search input::placeholder{color:#a5b4ce}
+  :root[data-theme=dark] #filters.active,
+  :root[data-theme=dark] .mobile-sort.active .combo-sort,
+  :root[data-theme=dark] .filter-chip{
+    color:#c7dcff;background:var(--accent-bg);border-color:#4c73b8
+  }
+  :root[data-theme=dark] .filterstatus,
+  :root[data-theme=dark] #issues{background:var(--field);color:var(--secondary)}
+  :root[data-theme=dark] .issue-list button{background:var(--raised);border-color:var(--border);color:var(--secondary)}
+  :root[data-theme=dark] .issue-list button:is(:hover,[aria-pressed=true]),
+  :root[data-theme=dark] .filter-chip:hover{
+    background:#274775;color:#e3efff;border-color:#4c73b8
+  }
+
+  /* У каждой строки свои фон, цвет левой полосы и метка. */
+  :root[data-theme=dark] .main-table th{color:#c3d2e9;background:#1a263a}
+  :root[data-theme=dark] .main-table th button:hover,
+  :root[data-theme=dark] .main-table th[aria-sort]:not([aria-sort=none]) button{color:#b2d0ff}
+  :root[data-theme=dark] .main-table tr[data-row]{
+    color:var(--ink);background-color:var(--light);--value:var(--fg);--muted:#c1cde0;
+    background-image:linear-gradient(to right,var(--night-rail) 0 5px,transparent 5px),
+      linear-gradient(95deg,var(--night-wash),var(--night-fade) 67%,var(--night-wash));
+  }
+  :root[data-theme=dark] .main-table tr[data-row]:is(:hover,:focus-within){
+    background-image:linear-gradient(to right,var(--night-rail) 0 5px,transparent 5px),
+      linear-gradient(95deg,var(--night-over),var(--night-wash) 67%,var(--night-over))
+  }
+  :root[data-theme=dark] .main-table tr[data-row],
+  :root[data-theme=dark] .main-table tr[data-row] td{border-color:#111a29}
+  :root[data-theme=dark] .main-table .pending,
+  :root[data-theme=dark] .main-table .pending td:first-child{
+    color:#ced9ed;background:#2c3950;border-color:var(--line)
+  }
+  :root[data-theme=dark] .rowname{color:#f5f8ff}
+  :root[data-theme=dark] .main-table .openrow{color:#abbcd5}
+  :root[data-theme=dark] .main-table tr[data-row]:is(:hover,:focus-within) :is(.rowname,.openrow){color:var(--fg)}
+  :root[data-theme=dark] :is(.main-table,.plans,.example) .badge:not(.g3){box-shadow:0 0 0 1px #ffffff36}
+  :root[data-theme=dark] .main-table .badge.g3{background:#344359;color:#edf2fc;border-color:#566580}
+  :root[data-theme=dark] .main-table .badge.g3 i{background:#b9c9de}
+  :root[data-theme=dark] .factors>span:not(.yes),
+  :root[data-theme=dark] .main-table .factors>span:not(.yes){
+    color:#aab8cd;background:#1c2739;border:1px solid #46566f
+  }
+  :root[data-theme=dark] .factors .yes:is(.f0,.f1,.f2,.f3){box-shadow:inset 0 0 0 1px #ffffff30}
+  :root[data-theme=dark] .pages button:not(.on):hover,
+  :root[data-theme=dark] .limits button:not([aria-pressed=true]):hover{background:var(--hover)}
+
+  :root[data-theme=dark] #issues p{color:var(--muted)}
+  :root[data-theme=dark] .cleared{color:#70e1ba}
+
+  /* Сравнение планов */
+  :root[data-theme=dark] .baseline,
+  :root[data-theme=dark] .old-plan{--accent:#b19aff;--soft:#352e55;--band:#cfbaff;--tint:#201f39}
+  :root[data-theme=dark] .modern,
+  :root[data-theme=dark] .new-plan{--accent:#4cd7bf;--soft:#143c3c;--band:#83ead4;--tint:#132e35}
+  :root[data-theme=dark] .limits{background:var(--field);border-color:var(--border)}
+  :root[data-theme=dark] .limits button{color:var(--secondary)}
+  :root[data-theme=dark] .plan-overview{
+    background:linear-gradient(135deg,var(--surface) 30%,var(--tint) 78%,var(--soft) 130%);
+    color:var(--ink)
+  }
+  :root[data-theme=dark] .plan-overview p,
+  :root[data-theme=dark] .metrics>span,
+  :root[data-theme=dark] .result-head span,
+  :root[data-theme=dark] .system-head span,
+  :root[data-theme=dark] .system-head .icon,
+  :root[data-theme=dark] .system-info,
+  :root[data-theme=dark] .track>span,
+  :root[data-theme=dark] .planrow .sub,
+  :root[data-theme=dark] .plan-empty{color:var(--muted)}
+  :root[data-theme=dark] .system-card{background:var(--field);border-color:var(--line)}
+  :root[data-theme=dark] .system-head b,
+  :root[data-theme=dark] .rail{background:#2b3a51}
+  :root[data-theme=dark] .track .solved{color:#70e1ba}
+  :root[data-theme=dark] .old-plan .plan-band{background:linear-gradient(104deg,#45328d,#6445bd)}
+  :root[data-theme=dark] .new-plan .plan-band{background:linear-gradient(104deg,#074f4e,#026e64)}
+  :root[data-theme=dark] .planrow{background:linear-gradient(90deg,var(--tint),var(--surface));border-bottom-color:var(--line)}
+  :root[data-theme=dark] .planrow:hover{background:var(--soft)}
+
+  /* Правила и карточки уязвимостей */
+  :root[data-theme=dark] .formula{background:linear-gradient(115deg,#18294c,#214ba8);box-shadow:inset 0 0 0 1px #588dff40}
+  :root[data-theme=dark] .threshold>span:last-child,
+  :root[data-theme=dark] .rule-notes{color:var(--secondary)}
+  :root[data-theme=dark] .rule-notes summary,
+  :root[data-theme=dark] .rule-notes dt{color:var(--ink)}
+  :root[data-theme=dark] .example:hover{background:var(--raised)}
+  :root[data-theme=dark] dialog{background:var(--surface);border-color:var(--border);box-shadow:0 28px 90px #02081499}
+  :root[data-theme=dark] dialog[open]::backdrop{background:#030712a6}
+  :root[data-theme=dark] .dialogtop{background:var(--surface)}
+  :root[data-theme=dark] .dialog-icon{background:var(--accent-bg);color:var(--blue)}
+  :root[data-theme=dark] .dialogtop .bare{background:var(--gray);color:var(--secondary)}
+  :root[data-theme=dark] .dialogtop .bare:hover{background:#30415c;color:#fff}
+  :root[data-theme=dark] .dialogbody .verdict p{color:#d8e2f5}
+  :root[data-theme=dark] .dialogbody .keyrow:has(.yes) b{color:var(--blue)}
+  :root[data-theme=dark] .finalscore{background:var(--raised);border-color:var(--line)}
+
+  /* Фильтры и импорт */
+  :root[data-theme=dark] .choices,
+  :root[data-theme=dark] .dialogbtn{background:var(--field)}
+  :root[data-theme=dark] .choices label,
+  :root[data-theme=dark] .dialogbody summary{color:var(--secondary)}
+  :root[data-theme=dark] .choices label:hover span{background:var(--hover)}
+  :root[data-theme=dark] .choices input:checked+span{background:#29487e;color:#edf4ff;box-shadow:inset 0 0 0 1px #517bd0}
+  :root[data-theme=dark] .dialogbody input[type=file]{background:var(--field);color:var(--ink);border-color:#506888}
+  :root[data-theme=dark] .dialogbody input[type=file]:hover{border-color:var(--blue)}
+  :root[data-theme=dark] input::file-selector-button{background:var(--accent-bg);color:#c3d9ff}
+
+  /* Справка */
+  :root[data-theme=dark] .guide-preview{background:linear-gradient(130deg,#243452,#1c2a43 50%,#16373e)}
+  :root[data-theme=dark] .guide-preview img{background:var(--surface);box-shadow:0 5px 18px #060e2040}
+  :root[data-theme=dark] .guide-step{color:var(--blue)}
+  :root[data-theme=dark] .steps button:before{background:#4f6383}
+  :root[data-theme=dark] .steps [aria-current=step]:before{background:var(--blue)}
+  :root[data-theme=dark] .guide-preview>span{background:var(--raised);color:var(--blue);border-color:var(--border)}
+  :root[data-theme=dark] .guide-preview:hover>span{background:var(--action);color:white;border-color:#789aff}
+}
+@media screen and (max-width:760px){
+  :root[data-theme=dark] #quick-folder{background:transparent;color:var(--blue);box-shadow:none}
+}

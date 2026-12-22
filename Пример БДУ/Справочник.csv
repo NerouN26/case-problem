@@ -1,0 +1,16 @@
+﻿bdu_id;cve_id;product;cvss_score;cvss_version;bdu_url;source;source_url;cve_source_url
+BDU:2025-03219;CVE-2025-1974;Kubernetes ingress-nginx;9,8;3.1;https://bdu.fstec.ru/vul/2025-03219;Методика ФСТЭК, пример 2;https://www.garant.ru/products/ipo/prime/doc/412283948/;https://www.cert.gov.ru/upload/iblock/ff8/lyn88rvetoccpm8qj1p7fobf434sraav/VULN.2025_03_26.1.pdf#page=7
+BDU:2025-01611;CVE-2024-40591;FortiOS;8,8;3.1;https://bdu.fstec.ru/vul/2025-01611;Методика ФСТЭК, пример 1;https://www.garant.ru/products/ipo/prime/doc/412283948/;https://cert.gov.ru/upload/iblock/85b/xoh0fkdi1otp0ey8uaw7bt7tmkczgued/VULN.2025_03_03.1.pdf#page=7
+BDU:2023-00040;CVE-2022-39947;FortiADC;8,8;3.1;https://bdu.fstec.ru/vul/2023-00040;НКЦКИ · VULN-20230130.2;https://www.cert.gov.ru/upload/iblock/c2d/k4qjkh1zeq4t79tmlxl6pyjj380glqmy.pdf;
+BDU:2023-00575;CVE-2023-22303;TP-Link TL-SG105PE;9,8;3.1;https://bdu.fstec.ru/vul/2023-00575;НКЦКИ · VULN-20230207.3;https://cert.gov.ru/upload/iblock/b06/690q8jiu2rgdls4ol9hbfmwveriugj9f.pdf;
+BDU:2023-00211;CVE-2023-20010;Cisco Unified Communications Manager;8,1;3.1;https://bdu.fstec.ru/vul/2023-00211;НКЦКИ · VULN-20230207.2;https://www.cert.gov.ru/upload/iblock/ca0/7ihg9maxut0dt9m5gqwyc8s55oaae5pf.pdf;
+BDU:2022-01631;CVE-2022-22965;Spring Framework;9,8;3.1;https://bdu.fstec.ru/vul/2022-01631;НКЦКИ · VULN-20230210.1;https://cert.gov.ru/upload/iblock/8b0/gdstpa04sw8bo4etd0cchgtn7pl1flqd.pdf;
+BDU:2023-00528;CVE-2023-23477;IBM WebSphere;8,1;3.1;https://bdu.fstec.ru/vul/2023-00528;НКЦКИ · VULN-20230210.3;https://cert.gov.ru/upload/iblock/606/kciwbloj40r7m1vyfxdw76bu02wxkt31.pdf;
+BDU:2023-00014;CVE-2022-3157;CompactLogix 5370;8,6;3.1;https://bdu.fstec.ru/vul/2023-00014;НКЦКИ · VULN-20230111.3;https://www.cert.gov.ru/upload/iblock/98b/wyouwyeymes501b0mbcdlq784qf207ra.pdf;
+BDU:2025-15596;CVE-2025-11375;Consul;6,5;3.1;https://bdu.fstec.ru/vul/2025-15596;КиберОснова · копия БДУ;https://sgrc.cyberosnova.ru/instrumenty/bdu-reestr/BDU-2025-15596/;
+BDU:2026-07148;CVE-2026-1965;curl;6,5;3.1;https://bdu.fstec.ru/vul/2026-07148;КиберОснова · копия БДУ;https://sgrc.cyberosnova.ru/instrumenty/bdu-reestr/BDU-2026-07148/;
+BDU:2024-09682;CVE-2024-10977;PostgreSQL · libpq;3,1;3.1;https://bdu.fstec.ru/vul/2024-09682;КиберОснова · копия БДУ;https://sgrc.cyberosnova.ru/instrumenty/bdu-reestr/BDU-2024-09682/;
+BDU:2025-09827;CVE-2025-8713;PostgreSQL · сервер;3,1;3.1;https://bdu.fstec.ru/vul/2025-09827;КиберОснова · копия БДУ;https://sgrc.cyberosnova.ru/instrumenty/bdu-reestr/BDU-2025-09827/;
+BDU:2025-13879;CVE-2025-8277;libssh;3,1;3.1;https://bdu.fstec.ru/vul/2025-13879;КиберОснова · копия БДУ;https://sgrc.cyberosnova.ru/instrumenty/bdu-reestr/BDU-2025-13879/;
+BDU:2026-07403;CVE-2026-7909;Chrome · ServiceWorker;3,1;3.1;https://bdu.fstec.ru/vul/2026-07403;КиберОснова · копия БДУ;https://sgrc.cyberosnova.ru/instrumenty/bdu-reestr/BDU-2026-07403/;
+BDU:2026-05506;CVE-2026-6312;Chrome · Passwords;3,1;3.1;https://bdu.fstec.ru/vul/2026-05506;КиберОснова · копия БДУ;https://sgrc.cyberosnova.ru/instrumenty/bdu-reestr/BDU-2026-05506/;

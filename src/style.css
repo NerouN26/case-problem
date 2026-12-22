@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{--ink:#131f38;--muted:#66748c;--line:#e4e9f1;--blue:#245bec;--bg:#f4f6fb;--gray:#f8f9fc;--radius:17px;font:15px/1.45 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+:root{--ink:#131f38;--muted:#66748c;--line:#e4e9f1;--blue:#245bec;--bg:#f4f6fb;--gray:#f8f9fc;--radius:17px;font:15px/1.45 "Google Sans","Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
 body,h1,h2,h3,p,dl{margin:0}
 button,select,input{font:inherit;color:inherit;min-width:0}
 button,select{cursor:pointer}
@@ -67,7 +67,7 @@ h3{font-size:17px;line-height:1.3}
 .legendrow:hover,.legendrow[aria-pressed=true]{color:var(--blue)}
 .legendrow i,.badge i{background:var(--dot);width:10px;height:10px;border-radius:50%;flex:none}
 .legendrow b{margin-left:auto;font-size:17px}
-.legendrow span:last-child{color:var(--muted);font-size:14px;width:52px;text-align:right}
+.legendrow>span:last-child{color:var(--muted);font-size:14px;width:52px;text-align:right}
 .prediction{overflow:hidden;isolation:isolate;position:relative;border-radius:var(--radius);color:white;background:radial-gradient(ellipse at 115% 110%,#4678f9 0%,transparent 55%),radial-gradient(ellipse at 78% -120%,#457afd 0%,transparent 67%),linear-gradient(115deg,#11275d,#193d9f 66%,#2754d5);padding:24px 30px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
 .wave{z-index:-1;width:100%;height:100%;position:absolute;inset:0;pointer-events:none;fill:none}
 .wave stop:nth-child(1){stop-color:#557dff;stop-opacity:0}
@@ -107,7 +107,7 @@ td{padding:13px 15px;border-top:1px solid #e9edf4;overflow-wrap:anywhere;max-wid
 th:first-child,td:first-child{padding-left:25px}
 th:last-child,td:last-child{padding-right:24px}
 .main-table tr[data-row]{cursor:pointer}
-.main-table tbody tr:hover,.planrow:hover,.example:hover{background:#f7faff}
+.example:hover{background:#f7faff}
 .position,.muted,.sub,.reason{color:var(--muted)}
 .main-table th:first-child{width:6%}
 .main-table th:nth-child(2){width:21%}
@@ -118,7 +118,7 @@ th:last-child,td:last-child{padding-right:24px}
 .rowname,strong,.numeric{font-weight:600}
 .rowname{max-width:100%;text-align:left;overflow-wrap:anywhere;color:#1b3058}
 .rowname:hover,tr:hover .rowname{color:var(--blue)}
-.sub{display:block;font-size:13px;line-height:1.35;font-weight:400;margin-top:3px}
+.sub{display:block;font-size:13px;line-height:1.35;font-weight:450;margin-top:3px}
 .numeric{font-size:15px}
 .total{font-weight:700;font-size:16px;letter-spacing:-.25px}
 .factors{gap:7px}

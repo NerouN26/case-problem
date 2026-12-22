@@ -1,21 +1,27 @@
 function importDialog(){
-  openModal('Загрузить данные',`${canLink?`<button class="btn" data-action="link">${ic('Database')} Подключить папку</button>
-   <p>Для автообновления выберите папку с файлами «Сканер.csv» и «Паспорта.csv». Приложение только читает эти два файла.</p>`:''}
-   <p>Форма ниже загружает разовую копию. После правок её нужно загрузить ещё раз.</p>
+  openModal('Загрузка CSV',`${canLink?`<button class="link folder-link" data-action="link">${ic('Database')} Подключить папку</button>`:''}
+   <div class="sample-links"><span>Пример с CVSS</span>
+     <button class="link" data-action="bdu-scan">Сканер.csv</button>
+     <button class="link" data-action="bdu-systems">Паспорта.csv</button>
+   </div>
    <form id="importform">
-   <label>1. Выгрузка сканера<input type="file" id="scan-file" accept=".csv,text/csv" required></label>
-   <button class="link" type="button" data-action="scan">${ic('Download')} Пример выгрузки · 360 записей</button>
-   <label>2. Паспорта систем<input type="file" id="sys-file" accept=".csv,text/csv" required></label>
-   <label class="without"><input type="checkbox" id="no-passports">Нет паспортов. Отправить все записи на уточнение</label>
-   <button class="link" type="button" data-action="systems">${ic('Download')} Пример паспортов · 18 систем</button>
-   <details><summary>Формат файлов и названия столбцов</summary>
-   <p>CSV в UTF-8 или Windows-1251, с заголовками как в примерах. Разделитель — точка с запятой, запятая или табуляция.</p>
+   <div class="filepair">
+     <label>Выгрузка сканера<input type="file" id="scan-file" accept=".csv,text/csv" required></label>
+     <button class="link" type="button" data-action="scan">${ic('Download')} Пример · 360 записей</button>
+     <label>Паспорта систем<input type="file" id="sys-file" accept=".csv,text/csv" required></label>
+     <button class="link" type="button" data-action="systems">${ic('Download')} Пример · 18 систем</button>
+   </div>
+   <label class="without"><input type="checkbox" id="no-passports">Без паспортов · все записи на уточнение</label>
+   <details><summary>Формат CSV</summary>
+   <p>UTF-8 или Windows-1251. Разделитель — точка с запятой, запятая или табуляция.</p>
    <b>Сканер</b><code>${Engine.scanFields.join(';')}</code>
+   <p>Дополнительно можно указать bdu_id, cve_id, cvss_score и cvss_version. Для поиска по справочнику достаточно одного BDU или CVE, в том числе в vuln_id. Если score пуст, берём подтверждённый или указанный в CSV балл CVSS с версией. Ссылку на ФСТЭК создаём по коду BDU.</p>
    <b>Паспорта</b><code>${Engine.sysFields.join(';')}</code>
-   <p>Оценка score от 0 до 10. Для published, internet, personal_data и critical используйте да / нет, 1 / 0 или true / false. Неизвестные значения оставьте пустыми. Поле published необязательно. Ключ — client и system_id. В паспортах он должен быть уникальным. Итоговый приоритет вычисляется заново.</p></details>
+   <p>score от 0 до 10, до одной цифры после запятой. Признаки — да / нет, 1 / 0 или true / false. Неизвестные значения остаются пустыми. Поле published необязательно. Пара client и system_id уникальна в паспортах.</p>
+   <p>Подключение папки требует файлов «Сканер.csv» и «Паспорта.csv». Разовая загрузка обновляется вручную.</p></details>
    <div id="importError" role="alert" hidden></div>
-   <div class="dialogbtn"><button class="btn" type="button" data-action="demo">${ic('RotateCcw')} Учебный набор</button><button type="submit" class="btn blue">Построить очередь</button></div>
-   </form>`,true);
+   <div class="dialogbtn"><button class="btn" type="button" data-action="demo">${ic('RotateCcw')} Демо</button><button type="submit" class="btn blue">Построить очередь</button></div>
+   </form>`,true,'FileSpreadsheet');
   $('#no-passports').onchange=e=>{
     $('#sys-file').disabled=e.target.checked;
     $('#sys-file').required=!e.target.checked;
@@ -40,7 +46,14 @@ function exportCSV(){
   const comparison=state.view==='compare';
   const base=(r)=>({
     'Место':r.rank??'','Клиент':r.source.client,'Система':r.source.system_id,'Уязвимость':r.source.vuln_id,
-    'Сервис':r.source.service,'Сканер':r.score===null?'':num(r.score),'Итог':r.total===null?'':num(r.total),
+    'Сервис':r.source.service,'Сканер':r.fromCVSS||r.score===null?'':num(r.score),'Итог':r.total===null?'':num(r.total),
+    'BDU':r.ref.bdu,'CVE':r.ref.cve,'CVSS':r.ref.score===null?'':num(r.ref.score),
+    'Версия CVSS':r.ref.version,'Карточка ФСТЭК':r.ref.card,'Источник CVSS':r.ref.url||r.ref.source,
+    'Источник пары BDU и CVE':r.ref.cveSource||r.ref.url||r.ref.source,
+    'Основа расчёта':r.score===null?'':r.fromCVSS?'CVSS':'Сканер',
+    'Значение для расчёта':r.score===null?'':num(r.score),
+    'BDU в CSV':r.source.bdu_id,'CVE в CSV':r.source.cve_id,
+    'CVSS в CSV':r.source.cvss_score,'Версия в CSV':r.source.cvss_version,
     'Приоритет':groups[r.group],'Обоснование':r.explanation,'Описание':r.source.description,
     'Назначение':r.passport?.purpose,'Последствия простоя':r.passport?.downtime,
     'Интернет':r.passport?.internet,'Критичная система':r.passport?.critical,'Персональные данные':r.passport?.personal_data,
@@ -74,6 +87,9 @@ document.addEventListener('click',e=>{
   const target=e.target.closest('button,[data-row],[data-group]');
   if(!target||target.disabled)return;
   const d=target.dataset;
+  if(d.remove!==undefined){
+    delete state.filters[d.remove];state.page=1;table();return;
+  }
   if(d.issue!==undefined){
     state.issue=d.issue;state.page=1;table();return;
   }
@@ -88,18 +104,38 @@ document.addEventListener('click',e=>{
     state.sort=d.sort;state.page=1;table();return;
   }
   if(d.page){state.page=+d.page;table();scrollTable();return;}
-  if(d.limit){state.limit=+d.limit;render();return;}
+  if(d.limit){
+    if(+d.limit===state.limit)return;
+    const focus=target.matches(':focus-visible');
+    state.limit=+d.limit;render();
+    if(focus) document.querySelector('[data-limit="'+state.limit+'"]').focus({preventScroll:true});
+    return;
+  }
   const row=target.closest('[data-row]');
   if(row){detail(+row.dataset.row);return;}
   switch(d.action){
+    case 'bdu':
+      if(sourceName==='БДУ ФСТЭК')leaveBdu();else showBdu();
+      window.scrollTo(0,0);break;
+    case 'bdu-scan': download('Сканер БДУ.csv',Engine.csv(Bdu.example().scan,Engine.extendedFields));break;
+    case 'bdu-systems': download('Паспорта БДУ.csv',Engine.csv(Bdu.example().systems,Engine.sysFields));break;
+    case 'catalog': {
+      const entries=Bdu.catalog();
+      download('Справочник.csv',Engine.csv(entries,Object.keys(entries[0])));break;
+    }
+    case 'summary':
+      summaryExpanded=!summaryExpanded;
+      target.setAttribute('aria-expanded',String(summaryExpanded));
+      break;
     case 'export': exportCSV();break;
+    case 'guide': openGuide();break;
     case 'import': importDialog();break;
     case 'close': modal.close();break;
     case 'ten': state.limit=10;navigate('compare');break;
     case 'reset': resetFilters();render();break;
     case 'filters': filterDialog();break;
     case 'clearExtra': modal.close();state.filters={};state.issue='';state.page=1;table();break;
-    case 'why': openModal('Факторы приоритета',factorKey()+'<p>Цветной значок обозначает подтверждённый фактор, серый — его отсутствие. Знак вопроса указывает на отсутствие сведений. Откройте запись для подробного расчёта.</p><button class="link space" data-view="rules">Все правила '+ic('ArrowRight')+'</button>');break;
+    case 'why': openModal('Факторы приоритета',factorKey()+'<p>Цветной значок — фактор подтверждён. Серый — отсутствует. Знак вопроса — нет сведений.</p><button class="link space" data-view="rules">Все правила '+ic('ArrowRight')+'</button>');break;
     case 'demo': useDemo();modal.close();window.scrollTo(0,0);toast('Учебный набор восстановлен');break;
     case 'link': chooseFolder();break;
     case 'site': beginLive(null);break;

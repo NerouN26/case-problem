@@ -184,3 +184,80 @@ test('Ошибка чтения не подменяет оценки. Восст
   await ctx.refreshLive();
   assert.equal(ctx.rows.length,360);
 });
+
+const B=require('./src/bdu');
+test('Встроенный пример и справочник содержат одни и те же 15 пар BDU и CVE',()=>{
+  const d=B.example(),all=B.catalog();
+  const imported=E.parseCSV(E.csv(d.scan,E.extendedFields),'scan');
+  const rows=E.rank(imported,d.systems);
+  assert.equal(rows.length,15);
+  assert.equal(new Set(all.map(x=>x.bdu_id)).size,15);
+  assert.equal(new Set(all.map(x=>x.cve_id)).size,15);
+  for(const item of all){
+    const r=rows.find(x=>x.ref.cve===item.cve_id);
+    assert.equal(r.ref.bdu,item.bdu_id);
+    assert.equal(r.ref.score,Number(item.cvss_score.replace(',','.')));
+    assert.equal(r.score,r.ref.score);
+    assert.equal(r.ref.version,'3.1');
+    assert.equal(r.ref.card,item.bdu_url);
+    assert.match(r.ref.url,/^https:\/\//);
+    assert.ok(!r.reasons.length);
+  }
+  assert.equal(E.simulate(rows).modern.selected.length,10);
+  assert.ok(ranked.every(r=>r.ref.score===null&&!r.ref.cve&&!r.ref.bdu));
+});
+test('Поиск по одному коду в CSV и защита от подмены ссылки',()=>{
+  for(const [field,id] of [['vuln_id','CVE-2024-40591'],['BDU','БДУ:2025-01611'],['cve_id','cve-2024-40591'],['bdu_id','2025-01611']]){
+    const raw=`client;system_id;service;${field};bdu_url;priority\nA;X;web;${id};https://example.org;18`;
+    const row=E.rank(E.parseCSV(raw,'scan'),[passport])[0];
+    assert.deepEqual([row.ref.bdu,row.ref.cve,row.score,row.ref.version,row.total,row.fromCVSS],
+      ['BDU:2025-01611','CVE-2024-40591',8.8,'3.1',8.8,true]);
+    assert.equal(row.ref.card,'https://bdu.fstec.ru/vul/2025-01611');
+  }
+  assert.equal(B.card('BDU:2025-01611/other'),'');
+  assert.equal(single({description:'BDU:2025-01611'}).ref.score,null);
+});
+test('Сканер и CVSS не складываются, ноль и некорректный score не подменяются',()=>{
+  for(const [score,total] of [['2,1',7.1],['0',5],['',14.8],['12',null]]){
+    const r=single({vuln_id:'CVE-2025-1974',score},{internet:'да',critical:'да'});
+    assert.equal(r.ref.score,9.8);assert.equal(r.total,total);
+    assert.equal(r.fromCVSS,score==='');
+  }
+});
+test('Расхождения в идентификаторах или оценке одной версии требуют уточнения',()=>{
+  for(const fields of [
+    {bdu_id:'BDU:2025-03219',cve_id:'CVE-2024-40591'},
+    {vuln_id:'CVE-2024-40591',cve_id:'CVE-2025-1974'},
+    {bdu_id:'BDU:2025-01611',cvss_score:'9.5',cvss_version:'3.1'},
+    {bdu_id:'BDU:2025-01611?redirect=bad'},{cvss_score:'8.6'},{cvss_score:'10.1',cvss_version:'3.1'}
+  ]){
+    const row=single(fields);
+    assert.equal(row.group,3);assert.equal(row.total,null);assert.ok(row.ref.error);
+    assert.equal(E.simulate([row]).modern.selected.length,0);
+  }
+});
+test('Незнакомые коды и альтернативные версии сохраняют источник из CSV',()=>{
+  const missing=single({vuln_id:'CVE-2099-99999',score:''});
+  assert.equal(missing.group,3);assert.equal(missing.ref.card,'');
+  const imported=single({cve_id:'CVE-2099-99999',score:'',cvss_version:'4.0',cvss_score:'7,6'});
+  assert.equal(imported.score,7.6);assert.equal(imported.ref.source,'Данные CSV');
+  const alternate=single({bdu_id:'BDU:2025-01611',score:'',cvss_version:'3.0',cvss_score:'8.5'});
+  assert.equal(alternate.ref.version,'3.0');assert.equal(alternate.ref.url,'');
+  assert.equal(alternate.score,8.5);assert.equal(alternate.ref.cve,'CVE-2024-40591');
+});
+test('CVE и соответствующий BDU одного сервиса занимают одно место',()=>{
+  const same=['BDU:2025-03219','CVE-2025-1974'].map(vuln_id=>({...scan,vuln_id,score:''}));
+  const rows=E.rank(same,[passport]);
+  assert.equal(E.simulate(rows).modern.selected.length,1);
+  assert.ok(rows[1].reasons.includes('Повтор записи сканера'));
+});
+test('После изменения кода в подключённой папке обновляются ссылка, CVSS и приоритет',async()=>{
+  const {ctx,files,folder}=syncFixture();
+  files['Сканер.csv']=E.csv([{...scan,score:'',vuln_id:'CVE-2024-40591'}],E.scanFields);
+  await ctx.beginLive(folder,true);
+  assert.equal(ctx.rows[0].ref.bdu,'BDU:2025-01611');
+  files['Сканер.csv']=E.csv([{...scan,score:'',vuln_id:'CVE-2025-1974'}],E.scanFields);
+  await ctx.refreshLive();
+  assert.equal(ctx.rows[0].ref.card,'https://bdu.fstec.ru/vul/2025-03219');
+  assert.equal(ctx.rows[0].total,9.8);
+});

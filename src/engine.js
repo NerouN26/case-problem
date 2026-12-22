@@ -1,6 +1,8 @@
 // Вычисления не зависят от интерфейса и входных полей с готовым приоритетом.
 const Engine = (() => {
+  const registry = typeof Bdu!=='undefined' ? Bdu : require('./bdu');
   const scanFields = ['client','system_id','vuln_id','service','score','published','description'];
+  const extendedFields = [...scanFields,...registry.fields,'bdu_url'];
   const sysFields = ['client','system_id','purpose','internet','personal_data','critical','downtime'];
   const labels = ['До 72 часов','В течение месяца','Принять риск','Требуют уточнения'];
   const weights = [
@@ -44,16 +46,22 @@ const Engine = (() => {
         if(ch===sep) continue;
         if(row.some(Boolean)){
           if(!keys){
-            keys=row.map(k=>k.toLowerCase());
-            if(scanner && !keys.includes('score') && !keys.includes('vuln_id'))
-              error('нет столбцов score или vuln_id. Проверьте, что это выгрузка сканера.');
+            const aliases=new Map([['bdu','bdu_id'],['cve','cve_id'],['cvss','cvss_score']]);
+            keys=row.map(k=>k.toLowerCase()).map(k=>scanner ? aliases.get(k)||k : k);
+            if(scanner && !['score','vuln_id','cve_id','bdu_id','cvss_score'].some(k=>keys.includes(k)))
+              error('нет столбцов score, vuln_id, cve_id, bdu_id или cvss_score. Проверьте выгрузку сканера.');
             if(!scanner && (!keys.includes('client') || !keys.includes('system_id') ||
                 (!sysFields.slice(2).some(k=>keys.includes(k)) && (keys.includes('vuln_id')||keys.includes('score')))))
               error('для паспортов нужны столбцы client и system_id. Проверьте порядок файлов.');
             if(new Set(keys).size!==keys.length) error('повторяются заголовки столбцов.');
           } else {
             if(row.length!==keys.length) error('запись '+(rows.length+1)+', ожидалось полей: '+keys.length+', получено: '+row.length+'.');
-            rows.push(Object.fromEntries(fields.map(k=>[k,row[keys.indexOf(k)]??''])));
+            const data=Object.fromEntries(fields.map(k=>[k,row[keys.indexOf(k)]??'']));
+            if(scanner){
+              for(const k of registry.fields)if(keys.includes(k))data[k]=row[keys.indexOf(k)];
+              if(!data.vuln_id)data.vuln_id=data.cve_id||data.bdu_id||'';
+            }
+            rows.push(data);
           }
         }
         row=[];
@@ -85,8 +93,11 @@ const Engine = (() => {
     const rows=scan.map((s,idx)=>{
       const key=sysKey(s), passport=passports.get(key);
       const reasons=[];
-      const raw=String(s.score??'').trim().replace(',','.');
-      const score=/^\d+(?:\.\d)?$/.test(raw) && +raw<=10 ? +raw : null;
+      const ref=registry.resolve(s);
+      if(ref.error)reasons.push(ref.error);
+      const raw=String(s.score??'').trim();
+      const fromCVSS=!raw && !ref.error && ref.score!==null;
+      const score=fromCVSS?ref.score:registry.scoreOf(raw);
       if(!s.client) reasons.push('Не указан клиент');
       if(!s.system_id) reasons.push('Нет ID системы');
       if(!s.vuln_id) reasons.push('Нет ID уязвимости');
@@ -105,14 +116,14 @@ const Engine = (() => {
         if(flags.personal_data===null) reasons.push('Нет сведений о персональных данных');
       }
       if(s.client && s.system_id && s.vuln_id && s.service && score!==null){
-        const id=JSON.stringify([s.client,s.system_id,s.vuln_id,s.service]);
-        const signature=JSON.stringify([score,flags.published]);
+        const id=JSON.stringify([s.client,s.system_id,ref.bdu||ref.cve||s.vuln_id,s.service]);
+        const signature=JSON.stringify([score,flags.published,ref.cve,ref.score,ref.version,ref.error]);
         if(!seen.has(id))seen.set(id,{signature,indices:[],conflict:false});
         const item=seen.get(id);
         item.indices.push(idx);
         if(signature!==item.signature)item.conflict=true;
       }
-      return {idx,source:s,passport,key,flags,score,reasons};
+      return {idx,source:s,passport,key,flags,score,reasons,ref,fromCVSS};
     });
     for(const {indices,conflict} of seen.values()){
       if(indices.length===1)continue;
@@ -132,7 +143,7 @@ const Engine = (() => {
       const facts=weights.flatMap(([k,,yes,no])=>flags[k]===true?[yes]:flags[k]===false?[no]:[]);
       const display=n=>n.toFixed(1).replace('.',',');
       const explanation=reasons.length?reasons.join('. ')+(row.related?'. Сравните с записью № '+row.related:''):
-        ['Оценка '+display(score),...facts,'Итог '+display(total)].join('. ');
+        [(row.fromCVSS?'CVSS '+row.ref.version+' · ':'Оценка ')+display(score),...facts,'Итог '+display(total)].join('. ');
       return {...row,group,total,explanation};
     }).sort(priorityOrder);
   }
@@ -156,6 +167,6 @@ const Engine = (() => {
     }
     return {monitored, before:monitored.size,urgent:urgent.length,old:evaluate(old),modern:evaluate(modern)};
   }
-  return {scanFields,sysFields,labels,weights,csv,parseCSV,rank,simulate};
+  return {scanFields,extendedFields,sysFields,labels,weights,csv,parseCSV,rank,simulate};
 })();
 if(typeof module!=='undefined') module.exports=Engine;

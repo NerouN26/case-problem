@@ -1,31 +1,60 @@
 function comparisonView(){
   const s=simulation;
-  function summary(plan,modern){
-    return `<article class="card panel ${modern?'modern':''}">
-    <h2>${ic(modern?'Layers3':'ListOrdered')} ${modern?'Новая очередь':'По оценке сканера'}</h2>
-    <p>${modern?'Сначала срочные, затем плановые.':'Только критические оценки от 9,0.'}</p>
-    <div class="big">${s.before} ${ic('MoveRight')} ${plan.after}<small>Вышло из группы: ${plan.out}</small></div>
-    <p>Критичные системы в интернете в группе «72 часа»</p>
-    <progress class="progress" value="${plan.after}" max="${s.before||1}" aria-hidden="true"></progress>
-    <div class="metrics"><span>Взято в работу <b>${plan.selected.length} из ${state.limit}</b></span><span>Из них срочных <b>${plan.fixed}</b></span><span>Осталось срочных <b>${plan.urgentLeft}</b></span></div>
+  const assessed=scoped.filter(r=>r.group!==3).length;
+  const summary=(plan,modern)=>{
+    const metric=(key,n)=>counter((modern?'modern-':'old-')+key,n);
+    return `<article class="card plan-overview ${modern?'modern':'baseline'}">
+      <div class="plan-title"><span>${ic(modern?'Layers3':'ListOrdered')}</span><h2>${modern?'Новая очередь':'По сканеру'}</h2>
+      <span class="plan-tag">${modern?'По итоговому баллу':'Оценка от 9,0'}</span></div>
+      <div class="big">${metric('before',s.before)} ${ic('MoveRight')} ${metric('after',plan.after)}
+        <small>Вышли из группы · ${metric('out',plan.out)}</small>
+      </div>
+      <p>Критичные системы в интернете со срочными задачами</p>
+      <div class="progress" aria-hidden="true"><div class="barfill" data-bar="${modern?'new':'old'}" data-fraction="${plan.after/(s.before||1)}"></div></div>
+      <div class="metrics"><span>В плане<b>${metric('count',plan.selected.length)} из ${state.limit}</b></span><span>Из них срочных<b>${metric('fixed',plan.fixed)}</b></span><span>Срочных останется<b>${metric('left',plan.urgentLeft)}</b></span></div>
+    </article>`;
+  };
+  const list=(plan,modern)=>{
+    const rows=plan.selected;
+    const entries=rows.map((r,i)=>`<button class="planrow" data-row="${r.idx}">
+      <span class="plan-place">${i+1}</span>
+      <span class="plan-id"><b>${esc(r.source.vuln_id)}</b><span class="sub">${esc(r.source.system_id)} · ${esc(clientName(r))}</span></span>
+      <span class="plan-score">${num(modern?r.total:r.score)}<span class="sub">${modern?'итог':r.fromCVSS?'CVSS':'сканер'}</span></span>
+      ${badge(r.group,r)}${ic('ChevronRight')}</button>`).join('');
+    return `<section class="card plan-list ${modern?'new-plan':'old-plan'}">
+      <div class="plan-band">${ic(modern?'Layers3':'ListOrdered')}<h2>${modern?'План по новой очереди':'План по сканеру'}</h2><b>${rows.length}</b></div>
+      ${entries||'<p class="plan-empty">Нет подходящих задач</p>'}
+    </section>`;
+  };
+  function system([key,r],i){
+    const track=(plan,modern)=>{
+      const left=plan.remaining.get(key);
+      const id=(modern?'q':'s')+i;
+      return `<div class="track ${modern?'new-plan':'old-plan'}">
+        <span>${modern?'Очередь':'Сканер'}</span>
+        <div class="rail" aria-hidden="true"><div class="barfill" data-bar="${id}" data-fraction="${left/r.before}"></div></div>
+        <b class="${left?'':'solved'}">${left?'':ic('CircleCheck')}${counter('system-'+id,left)}</b>
+      </div>`;
+    };
+    return `<article class="system-card">
+      <div class="system-head">${ic('Server')}<h3>${esc(r.source.system_id)}</h3><span>Сейчас <b>${r.before}</b></span></div>
+      <div class="system-info">${esc(r.passport.purpose||'Без названия')} · ${esc(r.source.client)}</div>
+      <div class="tracks">${track(s.old,false)}${track(s.modern,true)}</div>
     </article>`;
   }
-  function planList(rows){
-    return rows.map((r,i)=>`<button class="planrow" data-row="${r.idx}"><span class="muted">${i+1}</span><div><b>${esc(r.source.vuln_id)}</b><span class="sub">${esc(r.source.system_id)} · ${esc(clientName(r))}</span></div><div>${num(r.score)}<span class="sub">сканер</span></div>${badge(r.group)}${ic('ChevronRight')}</button>`).join('')||'<p>Подходящих записей нет.</p>';
-  }
-  const mon=[...s.monitored];
-  $('#body').innerHTML=`<div class="card capacity"><div><h2>Сколько позиций исправим за неделю?</h2><p>Одна задача — одна уникальная находка. В расчёте ${cnt(scoped.filter(r=>r.group!==3).length)}. Вне расчёта ${cnt(scoped.filter(r=>r.group===3).length)}.</p></div>
-  <div class="limits">${[5,10,20,50].map(n=>`<button data-limit="${n}" aria-pressed="${state.limit===n}">${n}</button>`).join('')}</div></div>
-  ${scoped.every(r=>r.group===3)?'<div class="notice">Нет оценённых записей. Уточните данные, чтобы сравнить планы и оценить число критичных систем.</div>':''}
-  <div class="two">${summary(s.old,false)}${summary(s.modern,true)}</div>
-  <section class="card panel systemresult"><h2>Сколько срочных уязвимостей останется</h2>
-   <p>Считаем только критичные для бизнеса системы с доступом из интернета. Система выходит из группы, когда на ней устранены все срочные позиции.</p>
-   ${mon.length?`<div class="scroll"><table><thead><tr><th>Система</th><th>Клиент</th><th>Сейчас</th><th>По сканеру</th><th>По новой очереди</th></tr></thead><tbody>
-    ${mon.map(([key,r])=>`<tr><td><strong>${esc(r.source.system_id)}</strong><span class="sub">${esc(r.passport.purpose)}</span></td><td>${esc(r.source.client)}</td><td>${r.before}</td>${[s.old,s.modern].map(plan=>`<td>${plan.remaining.get(key)||'<span class="cleared">0 · Вышла из группы</span>'}</td>`).join('')}</tr>`).join('')}
-   </tbody></table></div>`:'<p class="notice">В группе «72 часа» нет таких систем.</p>'}
+  $('#body').innerHTML=`<section class="card capacity">
+    <div><h2>Лимит исправлений</h2><p>В расчёте ${assessed} · На уточнении ${scoped.length-assessed}</p></div>
+    <div class="limits" aria-label="Исправлений за неделю">${[5,10,20,50].map(n=>`<button data-limit="${n}" aria-pressed="${state.limit===n}">${n}</button>`).join('')}</div>
   </section>
-  <div class="two"><section class="card panel"><h2>План по сканеру</h2>${planList(s.old.selected)}</section><section class="card panel"><h2>План по новой очереди</h2>${planList(s.modern.selected)}</section></div>
-  <p class="muted">Это модель одной недели. Исходные данные не изменяются. Учитывается выбранный клиент. Поиск и фильтры таблицы на расчёт не влияют. Если подходящих позиций меньше лимита, оставшиеся места свободны.</p>`;
+  ${!assessed?'<div class="notice">Нет оценённых записей. Все задачи на уточнении.</div>':''}
+  <div class="two compare-cards">${summary(s.old,false)}${summary(s.modern,true)}</div>
+  <section class="card systemresult">
+    <div class="result-head"><h2>Остаток срочных задач по системам</h2>
+    <span>${ic('Globe')} Критичные системы с доступом из интернета</span></div>
+    ${s.monitored.size?`<div class="system-grid">${[...s.monitored].map(system).join('')}</div>`:
+      '<p class="plan-empty">В группе «72 часа» нет таких систем.</p>'}
+  </section>
+  <div class="two plans">${list(s.old,false)}${list(s.modern,true)}</div>`;
 }
 function factorKey(){
   return Engine.weights.map(([key,w,yes],i)=>`<div class="keyrow"><span class="factors"><span class="yes f${i}">${ic(factorIcons[i])}</span></span><span>${yes}</span><b>+${w}</b></div>`).join('');
@@ -38,25 +67,41 @@ function rulesView(){
     unique.get(row.score).set(row.group,row);
   }
   const examples=unique.get(6.8)?.size>=2?unique.get(6.8):[...unique.values()].sort((a,b)=>b.size-a.size)[0];
-  const explainExample=r=>`<button class="example" data-row="${r.idx}"><div><b>${esc(r.source.system_id)}</b><span class="sub">${esc(r.source.vuln_id)} · ${esc(clientName(r))}</span></div><div class="math">${num(r.score)} ${Engine.weights.filter(([k])=>r.flags[k]).map(([,w])=>'+ '+w).join(' ')} = <b>${num(r.total)}</b><span class="sub">${Engine.weights.filter(([k])=>r.flags[k]).map(([,,yes])=>yes).join(' · ')||'Нет подтверждённых повышающих факторов'}</span></div>${badge(r.group)} ${ic('ChevronRight')}</button>`;
-  $('#body').innerHTML=`<article class="card panel intro"><h2>Как устроена очередь</h2>
-  <p>Берём оценку сканера от 0 до 10. Увеличиваем её за подтверждённые факторы риска, чтобы учитывать доступность сервиса и последствия для клиента. Максимум — 18 баллов. Веса и пороги выбраны для учебного кейса.</p></article>
-  <div class="two"><section class="card panel"><h2>Что добавляет баллы</h2>${factorKey()}
-  <p>Доступ извне увеличивает число потенциальных точек входа. Учитываем также последствия простоя, известный способ эксплуатации и риск раскрытия данных. Серый значок означает «нет», вопросительный знак — публикация неизвестна и баллов не добавляет.</p></section>
-  <section class="card panel"><h2>Куда попадает запись</h2>
-  ${['От 13 баллов · устранить в течение 72 часов','От 7 до 13, не включая 13 · устранить за месяц','Менее 7 · зафиксировать и принять риск','Не хватает данных · исключить из оценки'].map((m,i)=>`<div class="threshold">${badge(i)} <span>${m}</span></div>`).join('')}
-  <p>Сначала идёт больший итоговый балл, при равенстве — более высокая оценка сканера. Затем сохраняется порядок выгрузки.</p></section></div>
-  ${examples?.size>1?`<section class="card panel"><h2>Одна оценка сканера, разные решения</h2><p>У этих записей оценка ${num([...examples.values()][0].score)}. Откройте строку для разбора.</p>${[...examples.values()].map(explainExample).join('')}</section>`:''}
-  <section class="card panel copy"><h2>Какие данные нужны</h2>
-  <p>Связываем записи сканера с паспортами по точной паре «клиент + ID системы». Готовые приоритеты, как и другие лишние столбцы, игнорируем. Для расчёта нужны клиент, ID системы и уязвимости, сервис, оценка с точностью до десятых, паспорт с известными признаками доступа из интернета, критичности и наличия персональных данных.</p>
-  <p>Если хотя бы одного из этих сведений нет, позиция видна только как требующая уточнения и не попадает в недельные планы. Описание, назначение системы и последствия простоя выводятся при наличии. Для сравнения прежний порядок берёт оценённые записи с оценкой сканера от 9,0 по убыванию, новый — группы «72 часа» и «Месяц» по итоговому баллу.</p>
-  <p>Совпадение клиента, системы, уязвимости и сервиса проверяем на повтор. Если оценка и признак публикации совпадают, в очередь входит первая запись. При расхождении этих сведений все спорные записи требуют уточнения.</p>
-  <button class="link" data-action="import">${ic('Download')} Скачать примеры CSV</button></section>`;
+  const explainExample=r=>`<button class="example" data-row="${r.idx}">
+    <span><b>${esc(r.source.system_id)}</b><span class="sub">${esc(r.source.vuln_id)} · ${esc(clientName(r))}</span></span>
+    <span class="math">${num(r.score)} ${Engine.weights.filter(([k])=>r.flags[k]).map(([,w])=>'+ '+w).join(' ')} = <b>${num(r.total)}</b>
+      <span class="sub">${Engine.weights.filter(([k])=>r.flags[k]).map(([,,yes])=>yes).join(' · ')||'Без надбавок'}</span>
+    </span>${badge(r.group,r)} ${ic('ChevronRight')}</button>`;
+  $('#body').innerHTML=`<article class="card formula" aria-label="Формула приоритета">
+    <div><span>Базовая оценка</span><strong>0–10</strong></div><b>+</b>
+    <div><span>Факторы риска</span><strong>0–8</strong></div><b>=</b>
+    <div><span>Итоговый балл</span><strong>0–18</strong></div>
+  </article>
+  <div class="two rule-cards">
+    <section class="card panel"><h2>Факторы риска</h2>${factorKey()}</section>
+    <section class="card panel"><h2>Сроки и решения</h2>
+      ${['13–18 баллов','7–12,9 балла','Менее 7 баллов','Не хватает данных'].map((m,i)=>`<div class="threshold">${badge(i)} <span>${m}</span></div>`).join('')}
+    </section>
+  </div>
+  ${examples?.size>1?`<section class="card panel examples"><h2>Оценка сканера ${num([...examples.values()][0].score)} · разные приоритеты</h2>
+    ${[...examples.values()].map(explainExample).join('')}</section>`:''}
+  <details class="card rule-notes"><summary>Порядок расчёта и требования к данным</summary>
+    <dl><dt>Очередь</dt><dd>Сначала больший итоговый балл, при равенстве — оценка сканера, затем порядок строк в CSV.</dd>
+    <dt>Связь файлов</dt><dd>Клиент и ID системы. Приоритет из файла игнорируется.</dd>
+    <dt>БДУ и CVSS</dt><dd>Справочник содержит ${Bdu.entries.length} пар BDU и CVE. Для совпадения нужен точный код. Балл CVSS характеризует уязвимость, итог учитывает и систему. Для расчёта берём score, а при пустом поле — CVSS с указанной версией. Две оценки не складываются.</dd>
+    <dt>Для оценки</dt><dd>ID уязвимости, сервис, оценка и паспорт с тремя признаками — доступ из интернета, критичность и персональные данные. Неизвестная публикация даёт 0 баллов.</dd>
+    <dt>Повторы</dt><dd>Для одной системы, уязвимости и сервиса учитывается первая совпавшая запись. Разные оценки или сведения о публикации требуют уточнения.</dd>
+    <dt>Планы</dt><dd>Сканер берёт оценки от 9,0. Новая очередь берёт срочные задачи, затем плановые. На оба плана влияет выбранный клиент. Поиск и фильтры таблицы действуют только в очереди.</dd>
+    <dt>Системы</dt><dd>Система выходит из группы «72 часа», когда в плане учтены все её срочные задачи.</dd></dl>
+    <button class="link" data-action="import">${ic('FileSpreadsheet')} Примеры CSV</button>
+  </details>`;
 }
-function openModal(title,content,wide=false){
+function openModal(title,content,wide=false,icon='Info'){
+  Menus.close();
+  modal.onkeydown=null;
   delete modal.dataset.rowIndex;
   modal.className=wide?'wide':'';
-  modal.innerHTML=`<div class="dialogtop"><h2 id="modal-title">${esc(title)}</h2><button class="bare" aria-label="Закрыть" data-action="close">${ic('X')}</button></div><div class="dialogbody">${content}</div>`;
+  modal.innerHTML=`<div class="dialogtop"><span class="dialog-icon">${ic(icon)}</span><h2 id="modal-title">${esc(title)}</h2><button class="bare" aria-label="Закрыть" data-action="close">${ic('X')}</button></div><div class="dialogbody">${content}</div>`;
   if(!modal.open)modal.showModal();
   modal.scrollTop=0;
 }
@@ -66,6 +111,7 @@ function reviewHint(r){
   const fields=['client','system_id','vuln_id','service'].filter(k=>!s[k]);
   if(r.score===null)fields.push('score');
   const hints=[];
+  if(r.ref.error)hints.push('Сверьте bdu_id, cve_id, cvss_score и cvss_version с источником.');
   if(fields.length)hints.push('В выгрузке сканера проверьте '+fields.join(', ')+'.');
   if(r.related)hints.push('Сравните оценку и признак публикации с записью № '+r.related+' в выгрузке сканера.');
   if(!r.passport&&s.client&&s.system_id)hints.push('Сверьте client и system_id с паспортами. Если паспорта нет, запросите его.');
@@ -75,6 +121,25 @@ function reviewHint(r){
   }
   return hints.join(' ');
 }
+function referencePanel(r){
+  const ref=r.ref;
+  if(!ref.bdu&&!ref.cve&&ref.score===null&&!ref.error)return '';
+  const link=(url,title)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`;
+  const meta=ref.score===null?'Нет оценки':`CVSS ${ref.version} <strong>${num(ref.score)}</strong> из 10`;
+  const info=ref.error?'Проверьте исходные поля CSV.':r.fromCVSS?'Поле score пустое. В расчёте использован CVSS.':
+    r.score!==null&&ref.score!==null&&r.score!==ref.score?'В расчёте используется оценка сканера '+num(r.score)+'.':'';
+  const raw=ref.error?[r.source.bdu_id,r.source.cve_id,r.source.cvss_score,r.source.cvss_version].filter(Boolean).join(' · '):'';
+  return `<section class="reference" aria-label="Данные об уязвимости">
+    <div class="reference-head"><b>${esc(ref.product||'Уязвимость')}</b><span>${meta}</span></div>
+    <div class="reference-links">
+      ${ref.card?link(ref.card,ref.bdu+' · ФСТЭК'):''}
+      ${ref.cve?link('https://www.cve.org/CVERecord?id='+ref.cve,ref.cve):''}
+    </div>
+    ${ref.source?`<p>Источник · ${ref.url?link(ref.url,ref.source):esc(ref.source)}${ref.cveSource?' · '+link(ref.cveSource,'НКЦКИ'):''}</p>`:''}
+    ${!ref.product&&(ref.cve||ref.bdu)?'<p>Совпадений в локальном справочнике нет.</p>':''}
+    ${info?`<p>${esc(info)} ${esc(raw)}</p>`:''}
+  </section>`;
+}
 function detail(idx){
   const r=scoped.find(a=>a.idx===idx),s=r.source,p=r.passport;
   const facts=Engine.weights.map(([key,w,yes,no],i)=>{
@@ -82,22 +147,31 @@ function detail(idx){
     return `<div class="keyrow"><span class="factors"><span class="f${i} ${flag?'yes':''}">${ic(factorIcons[i])}</span></span><span>${flag==null?unknown[i]:flag?yes:no}</span><b>${r.group===3||flag==null?'—':flag?'+'+w:'0'}</b></div>`;
   }).join('');
   const recommendation=['Устранить в течение 72 часов','Устранить в течение месяца','Зафиксировать и принять риск','Уточнить данные до оценки'][r.group];
-  openModal(s.vuln_id||'Запись №'+(idx+1),`<div class="decision">${badge(r.group)}<b>${recommendation}</b></div>
-    ${s.description?`<p>${esc(s.description)}</p>`:''}
+  openModal(s.vuln_id||'Запись №'+(idx+1),`<div class="decision verdict g${r.group}">
+    ${ic(['Clock3','CalendarDays','ShieldCheck','CircleHelp'][r.group])}
+    <div><b>${recommendation}</b>${s.description?`<p>${esc(s.description)}</p>`:''}</div></div>
+    ${referencePanel(r)}
     <dl>${[['Клиент',s.client],['Система',s.system_id],['Назначение',p?.purpose],['Сервис',s.service],['При простое',p?.downtime]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v||'Нет данных')}</dd>`).join('')}</dl>
     ${r.reasons.length?`<div class="notice"><b>Запись сканера № ${idx+1}</b><p>${esc(r.reasons.join('. '))}. ${esc(reviewHint(r))}</p>${r.score===null&&s.score?`<p>Исходная оценка «${esc(s.score)}». Допустимы числа от 0 до 10 с точностью до десятых.</p>`:''}</div>`:''}
-    <h3>${r.group===3?'Известные сведения':'Обоснование приоритета'}</h3>
-    <div class="keyrow"><span>Оценка сканера</span><b>${num(r.score)}</b></div>${facts}
-    ${r.total!==null?`<div class="decision finalscore"><b>Итог из 18 баллов</b><strong>${num(r.total)}</strong></div><p>${['13 баллов и выше','От 7 до 13 баллов, не включая 13','Менее 7 баллов'][r.group]} · место в очереди: ${r.rank}</p>`:''}
-    <button class="link space" data-view="rules">Правила оценки ${ic('ArrowRight')}</button>`);
+    <div class="breakdown"><h3>${r.group===3?'Известные сведения':'Расчёт балла'}</h3>
+    <div class="keyrow"><span>${r.fromCVSS?'Базовая оценка CVSS '+r.ref.version:'Оценка сканера'}</span><b>${num(r.score)}</b></div>${facts}
+    ${r.total!==null?`<div class="decision finalscore g${r.group}"><div><b>Итог из 18 баллов</b><p>${['От 13','От 7 до 12,9','Менее 7'][r.group]} баллов · место № ${r.rank}</p></div><strong>${num(r.total)}</strong></div>`:''}
+    </div><button class="link space" data-view="rules">Правила оценки ${ic('ArrowRight')}</button>`,false,'ShieldCheck');
   modal.dataset.rowIndex=String(idx);
 }
 function filterDialog(){
   const sys=new Map(scoped.map(r=>[r.key,[r.source.system_id||'Без ID',clientName(r)].join(' · ')]));
-  openModal('Фильтры очереди',`<form id="filterform"><label>Система<select name="system">${opt('','Все системы')}${[...sys].sort((a,b)=>a[1].localeCompare(b[1],'ru')).map(([key,title])=>opt(key,title,state.filters.system===key)).join('')}</select></label>
-    ${Engine.weights.map(([key,,yes])=>`<label>${yes}<select name="${key}">${[['','Все'],['true','Да'],['false','Нет'],['null','Нет данных']].map(([value,label])=>opt(value,label,state.filters[key]===value)).join('')}</select></label>`).join('')}
-    <div class="dialogbtn"><button class="btn" type="button" data-action="clearExtra">Сбросить</button><button class="btn blue">Применить</button></div></form>`);
-  $('#filterform').onsubmit=e=>{
-    e.preventDefault(); state.filters=Object.fromEntries([...new FormData(e.target)].filter(([,v])=>v)); state.page=1;modal.close();table();
+  openModal('Фильтры очереди',`<form id="filterform"><div class="system-field"><label for="system-select-trigger">Система</label><select id="system-select" aria-label="Система" name="system">${opt('','Все системы')}${[...sys].sort((a,b)=>a[1].localeCompare(b[1],'ru')).map(([key,title])=>opt(key,title,state.filters.system===key)).join('')}</select></div>
+    ${Engine.weights.map(([key,,yes])=>`<fieldset><legend>${yes}</legend><div class="choices">${[['','Все'],['true','Да'],['false','Нет'],['null','Нет данных']].map(([value,label])=>`<label><input type="radio" name="${key}" value="${value}" ${(state.filters[key]??'')===value?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>`).join('')}
+    <div class="dialogbtn"><button class="btn danger" type="button" data-action="clearExtra">${ic('RotateCcw')} Снять фильтры</button><button class="btn blue" type="submit">Применить</button></div></form>`,false,'SlidersHorizontal');
+  const form=$('#filterform');
+  Menus.bind($('#system-select'),'system');
+  const selected=()=>Object.fromEntries([...new FormData(form)].filter(([,v])=>v));
+  form.onchange=()=>{
+    form.querySelector('button.blue').textContent='Показать · '+applyFilters(false,selected()).length;
+  };
+  form.onchange();
+  form.onsubmit=e=>{
+    e.preventDefault(); state.filters=selected(); state.page=1;modal.close();table();
   };
 }

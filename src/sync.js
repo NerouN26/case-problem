@@ -6,17 +6,23 @@ const storageKey='rangir:v1:'+location.pathname;
 const fileNames=['Сканер.csv','Паспорта.csv'];
 const maxSize=8*1024*1024;
 let live=null, selection=0, storageWarning='';
+let previousSource=null;
+const exampleKey=storageKey+':bdu';
 const sourceBar=$('#sourcebar');
 function sourceStatus(message,failed=false){
   const button=(action,label)=>`<button class="link" data-action="${action}">${label}</button>`;
   const actions=[];
+  if(failed&&!db)actions.push(button('bdu','БДУ ФСТЭК'));
   if(live)actions.push(button('refresh',live.permission?'Разрешить чтение':'Обновить сейчас'));
   if(canLink)actions.push(button('link',live?.folder?'Сменить папку':'Подключить папку'));
   if(onSite&&(!live||live.folder))actions.push(button('site','CSV сайта'));
   if(failed||!canLink&&!live)actions.push(button('import','Загрузить CSV'));
   if(live||sourceName==='Свои данные')actions.push(button('demo','Учебный набор'));
   sourceBar.classList.toggle('failed',failed);
-  sourceBar.innerHTML=`<span>${esc(message)} ${esc(storageWarning)}</span><div>${actions.join('')}</div>`;
+  const brief=!failed&&!storageWarning&&!live&&sourceName==='Учебные данные';
+  $('#quick-folder').hidden=!(brief && canLink && !onSite);
+  sourceBar.hidden=brief && !onSite;
+  sourceBar.innerHTML=sourceBar.hidden?'':`<span>${esc(message)} ${esc(storageWarning)}</span><div>${actions.join('')}</div>`;
 }
 async function readText(file){
   if(file.size>maxSize)throw new Error('Для учебного приложения выберите CSV до 8 МБ.');
@@ -45,20 +51,57 @@ function folderStore(action,value){
 }
 function clearSource(){
   live=null;selection++;storageWarning='';
+  previousSource=null;
+  try{sessionStorage.removeItem(exampleKey);}catch{}
   try{sessionStorage.removeItem(storageKey);}catch{}
   folderStore('delete').catch(()=>{});
 }
 function useDemo(){
   clearSource();
   load(makeDemo(),'Учебные данные');
-  sourceStatus(canLink?'Встроенный пример. Для обновления оценок из CSV подключите папку с таблицами.':'Встроенный пример. Для чтения изменений загрузите CSV заново.');
+  sourceStatus('Учебный набор');
+}
+// Просмотр примера не стирает разовый импорт или сохранённый доступ к папке.
+function showBdu(){
+  if(sourceName==='БДУ ФСТЭК')return;
+  if(db)previousSource={db,sourceName,live,storageWarning,view:{...state,filters:{...state.filters}}};
+  live=null;selection++;storageWarning='';
+  const data=Bdu.example();
+  load(data,'БДУ ФСТЭК');
+  try{sessionStorage.setItem(exampleKey,'1');}catch{}
+  $('#quick-folder').hidden=true;
+  sourceBar.hidden=false;
+  sourceBar.classList.remove('failed');
+  sourceBar.innerHTML=`<span><b>Примеры БДУ</b> · ${cnt(data.scan.length)} с реальными CVE и CVSS 3.1. Системы учебные. Источники в карточках.</span>
+    <div><button class="link" data-action="catalog">Справочник.csv</button>
+    <button class="link" data-action="bdu-scan">Сканер.csv</button>
+    <button class="link" data-action="bdu-systems">Паспорта.csv</button></div>`;
+}
+function leaveBdu(){
+  try{sessionStorage.removeItem(exampleKey);}catch{}
+  const prev=previousSource;
+  previousSource=null;
+  if(!prev){
+    sourceName='';db=null;
+    sourceBar.textContent='Восстанавливаем источник данных…';
+    $('.pagehead').hidden=true;$('#body').replaceChildren();$('#foot').textContent='';
+    return startData(false);
+  }
+  live=prev.live;storageWarning=prev.storageWarning;
+  load(prev.db,prev.sourceName);
+  Object.assign(state,prev.view);
+  $('#client').value=state.client;render();
+  if(live){
+    sourceStatus(live.failed?live.error:live.status||'Проверяем CSV…',live.failed);
+    refreshLive();
+  }else sourceStatus(sourceName==='Учебные данные'?'Учебный набор':'Копия CSV · без автообновления');
 }
 function useSnapshot(data){
   load(data,'Свои данные');
   clearSource();
   try{sessionStorage.setItem(storageKey,JSON.stringify(data));}
   catch{storageWarning='Браузер не смог сохранить копию для перезагрузки.';}
-  sourceStatus('Разовая копия CSV. После правок загрузите файлы повторно.'+(canLink?' Для автообновления подключите папку.':''));
+  sourceStatus('Копия CSV · без автообновления');
 }
 async function chooseFolder(){
   try{
@@ -131,7 +174,7 @@ async function refreshLive(manual=false){
     if(manual&&!changed)toast('Проверено. Изменений в CSV нет.');
     if(changed||manual||src.failed||!src.status){
       const label=folder?'Папка «'+folder.name+'»':'Таблицы сайта';
-      src.status=label+' · Автообновление каждые '+(folder?'2 секунды':'10 секунд')+' · Данные на '+new Date().toLocaleTimeString('ru-RU');
+      src.status=label+' · Обновление каждые '+(folder?'2 секунды':'10 секунд')+' · '+new Date().toLocaleTimeString('ru-RU');
       sourceStatus(src.status);
     }
     src.failed=false;
@@ -146,9 +189,10 @@ async function refreshLive(manual=false){
     src.error=message;
   }finally{src.busy=false;src.lastCheck=Date.now();}
 }
-async function startData(){
+async function startData(restoreExample=true){
   const initial=selection;
   try{
+    if(restoreExample&&sessionStorage.getItem(exampleKey)==='1'){showBdu();return;}
     const data=sessionStorage.getItem(storageKey);
     if(data){useSnapshot(JSON.parse(data));return;}
   }catch{}
