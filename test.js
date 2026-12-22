@@ -1,0 +1,135 @@
+// Запуск: node test.js
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const E=require('./src/engine');
+const demo=require('./src/demo')();
+const ranked=E.rank(demo.scan,demo.systems);
+const scan={client:'A',system_id:'X',vuln_id:'001',score:'7.0',service:'web',published:'нет'};
+const passport={client:'A',system_id:'X',internet:'нет',critical:'нет',personal_data:'нет'};
+const single=(s={},p={})=>E.rank([{...scan,...s}],[{...passport,...p}])[0];
+test('Набор и приоритеты',()=>{
+  assert.equal(demo.systems.length,18);
+  assert.equal(new Set(ranked.map(r=>r.key)).size,19);
+  assert.equal(new Set(ranked.map(r=>r.source.vuln_id)).size,360);
+  assert.deepEqual(E.labels.map((_,g)=>ranked.filter(r=>r.group===g).length),[55,154,124,27]);
+  assert.ok(ranked.every(r=>r.explanation.length));
+  assert.deepEqual([...new Set(ranked.filter(r=>r.score===6.8&&r.group<3).map(r=>r.group))],[0,1,2]);
+});
+test('Пороги, десятичная запятая и точность',()=>{
+  const flags={internet:'1',critical:'TRUE',personal_data:'да'};
+  for(const [score,p,group] of [['0',{},2],['6,9',{},2],['7.0',{},1],['6.9',flags,1],['7.0',flags,0],['10',flags,0],['10.1',{},3],['-1',{},3],['1.23',{},3],['',{},3],['пять',{},3]]){
+    assert.equal(single({score},p).group,group);
+  }
+  assert.equal(single({score:'10',published:'yes'},flags).total,18);
+});
+test('Данные не подставляются, необязательный признак не трактуется как «нет»',()=>{
+  for(const key of ['internet','critical','personal_data']){
+    for(const val of ['','?',undefined,'не знаю']){
+      const r=single({},{[key]:val});assert.equal(r.group,3); assert.equal(r.total,null);
+    }
+  }
+  for(const k of ['client','system_id','service','vuln_id','score'])assert.equal(single({[k]:''}).group,3);
+  assert.equal(single({published:''}).flags.published,null);
+  assert.doesNotMatch(single({published:''}).explanation,/опубликован/);
+  assert.equal(E.rank([scan],[])[0].group,3);
+  assert.throws(()=>E.rank([scan],[passport,passport]),/Повтор/);
+});
+test('Система выходит только после последней срочной позиции, учитывается клиент',()=>{
+  const systems=['A','B'].map(client=>({...passport,client,internet:'да',critical:'да'}));
+  const rows=E.rank(['A','A','B'].map((client,i)=>({...scan,client,score:'9.0',vuln_id:String(i)})),systems);
+  assert.equal(E.simulate(rows,1).before,2);
+  assert.equal(E.simulate(rows,1).modern.after,2);
+  assert.equal(E.simulate(rows,2).modern.after,1);
+  assert.equal(E.simulate(rows,10).modern.after,0);
+  assert.equal(E.simulate(rows,10).old.after,0);
+  assert.equal(E.simulate(rows,10).modern.selected.length,3);
+  assert.equal(E.simulate([single({score:'1'}),single({service:'',score:'10'})]).modern.selected.length,0);
+  assert.equal(E.simulate([single({score:'10',service:''})]).old.selected.length,0);
+});
+test('Неделя рассчитана повторным независимым подсчётом остатка',()=>{
+  for(const rows of [ranked,...[...new Set(ranked.map(r=>r.source.client))].map(c=>ranked.filter(r=>r.source.client===c))]){
+    for(const limit of [5,10,20,50]){
+      const s=E.simulate(rows,limit);
+      for(const plan of [s.old,s.modern]){
+        const left=rows.filter(r=>!plan.selected.includes(r)&&r.group===0);
+        const unique=new Set(left.filter(r=>r.passport.critical==='да'&&r.passport.internet==='да').map(r=>r.key));
+        assert.equal(plan.after,unique.size);
+        assert.equal(plan.urgentLeft,left.length);
+        assert.ok(plan.selected.length<=limit);
+        assert.ok(plan.selected.every(r=>r.group<2));
+      }
+    }
+  }
+  const s=E.simulate(ranked);
+  assert.deepEqual([s.before,s.old.after,s.modern.after,s.old.fixed,s.modern.fixed],[6,6,3,1,10]);
+  assert.deepEqual([...s.monitored].filter(([key])=>s.modern.remaining.get(key)===0).map(([,v])=>v.source.system_id),['KASSA-01','BOOK-01','PAY-01']);
+});
+test('Обмен CSV, BOM, переносы, кавычки и формулы',()=>{
+  assert.deepEqual(E.parseCSV(E.csv(demo.scan,E.scanFields),'scan'),demo.scan);
+  assert.deepEqual(E.parseCSV(E.csv(demo.systems,E.sysFields),'systems'),demo.systems);
+  const x={...scan,description:'тест;\n"кавычки"'};
+  assert.equal(E.parseCSV(E.csv([x],E.scanFields),'scan')[0].description,x.description);
+  assert.ok(E.csv([{name:'=1+1'}],['name']).includes("'=1+1"));
+  assert.throws(()=>E.parseCSV('test,123','scan'),/столбцов/);
+  assert.throws(()=>E.parseCSV('client,system_id,vuln_id,score\nA,X,1,"7','scan'),/кавычки/);
+  assert.throws(()=>E.parseCSV('client,system_id,vuln_id,score\nA,X,1','scan'),/полей/);
+});
+test('Готовый приоритет и неподдерживаемые колонки игнорируются',()=>{
+  const rows=E.parseCSV('client,system_id,vuln_id,score,service,priority,total,group\nA,X,123,"6,8",web,urgent,18,0','scan');
+  assert.equal(E.rank(rows,[passport])[0].group,2);
+  assert.equal('priority' in rows[0],false);
+});
+test('Одна оценка без остальных столбцов попадает на уточнение',()=>{
+  const rows=E.parseCSV('score\r\n8,2\r\n10\r\n','scan');
+  const result=E.rank(rows,[]);
+  assert.deepEqual(result.map(r=>r.score),[8.2,10]);
+  assert.ok(result.every(r=>r.group===3 && r.total===null));
+  assert.equal(E.simulate(result).old.selected.length,0);
+  assert.equal(E.simulate(result).modern.selected.length,0);
+});
+test('Пустой последний столбец TSV, подсказка Excel и пустая строка',()=>{
+  const tsv='client\tsystem_id\tvuln_id\tscore\tservice\tpublished\r\nA\tX\t001\t7\tweb\t\r\n';
+  assert.equal(E.parseCSV(tsv,'scan')[0].published,'');
+  assert.equal(E.parseCSV('\ufeffsep=;\n\nclient;system_id;vuln_id;score\nA;X;001;7','scan')[0].vuln_id,'001');
+  assert.throws(()=>E.parseCSV('score;service\n"7"oops;web','scan'),/кавычек/);
+});
+test('Если нет столбца internet, программа не придумывает значение',()=>{
+  const sys=E.parseCSV('client;system_id;personal_data;critical\nA;X;нет;да','systems');
+  const row=E.rank([scan],sys)[0];
+  assert.equal(row.group,3);
+  assert.deepEqual(row.reasons,['Неизвестен доступ из интернета']);
+  assert.throws(()=>E.parseCSV('client;system_id;vuln_id;score\nA;X;V;9','systems'),/паспорт/i);
+});
+test('Повтор одной находки не занимает два места. Разные сервисы различаются',()=>{
+  const urgent={...scan,score:'9.0',published:'да'};
+  const sys={...passport,internet:'да',critical:'да'};
+  const rows=E.rank([urgent,{...urgent,score:'9,0'},{...urgent,service:'api'}],[sys]);
+  assert.deepEqual(rows.map(r=>r.group),[0,0,3]);
+  assert.match(rows[2].explanation,/Повтор/);
+  const s=E.simulate(rows,2);
+  assert.equal(s.modern.after,0); assert.equal(s.old.after,0);
+  assert.deepEqual(s.modern.selected.map(r=>r.idx),[0,2]);
+});
+test('Противоречащие друг другу оценки одной находки требуют проверки',()=>{
+  const rows=E.rank([scan,{...scan,score:'10'},scan],[passport]);
+  assert.ok(rows.every(r=>r.group===3 && /Расхождение/.test(r.explanation)));
+  assert.equal(E.simulate(rows).old.selected.length,0);
+});
+test('Порядок отображения не меняет порядок исправлений',()=>{
+  const shuffled=ranked.slice().reverse();
+  const before=E.simulate(ranked);
+  const after=E.simulate(shuffled);
+  for(const plan of ['old','modern'])assert.deepEqual(after[plan].selected.map(x=>x.idx),before[plan].selected.map(x=>x.idx));
+  assert.equal(shuffled[0].idx,ranked.at(-1).idx);
+});
+test('Контроль всех 360 строк и пересекающихся причин пропуска',()=>{
+  const missing=ranked.filter(x=>x.group===3);
+  assert.equal(missing.length,27);
+  assert.equal(missing.filter(x=>!x.passport).length,5);
+  assert.equal(missing.filter(x=>x.flags.internet===null && x.passport).length,16);
+  assert.equal(missing.filter(x=>!x.source.service).length,4);
+  assert.equal(missing.filter(x=>x.score===null).length,3);
+  assert.equal(missing.filter(x=>x.reasons.length>1).length,1);
+  assert.equal(ranked.filter(x=>x.group!==3&&x.flags.published===null).length,23);
+  assert.equal(new Set(ranked.map(x=>x.idx)).size,360);
+});

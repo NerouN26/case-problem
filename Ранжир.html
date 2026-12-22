@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Ранжир — приоритизация уязвимостей</title>
+<style>*{box-sizing:border-box}
+:root{--ink:#131f38;--muted:#66748c;--line:#e4e9f1;--blue:#245bec;--bg:#f4f6fb;--gray:#f8f9fc;--radius:17px;font:15px/1.45 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+body,h1,h2,h3,p,dl{margin:0}
+button,select,input{font:inherit;color:inherit;min-width:0}
+button,select{cursor:pointer}
+button{border:0;background:none;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;transition:background .16s,color .16s,box-shadow .16s}
+button:disabled{opacity:.42;cursor:default}
+button:not(:disabled):active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #86abff;outline-offset:3px}
+[hidden]{display:none!important}
+.icon{display:inline-block;width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.wrap{width:min(1264px,91.6%);margin:auto}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.top,.tools,nav,.pagehead,.toolbar,.searchtools,.dialogtop,.dialogbtn,footer,.pagination,.pages,.tabs,.right,#mode,.picker,.search,.legendrow,.predtitle,.big,.factors,.capacity,.limits,.metrics,.keyrow,.decision,.threshold,.filterstatus{display:flex;align-items:center}
+.top{height:74px;gap:clamp(35px,5.2vw,88px)}
+.logo{font-size:25px;line-height:1;font-weight:750;letter-spacing:-.9px;gap:10px}
+nav{height:100%;gap:32px}
+nav button{height:100%;color:#526079;position:relative;font-size:15px;gap:9px}
+nav button:hover,nav [aria-current=page]{color:var(--blue)}
+nav [aria-current=page]:after,.tabs [aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 -1px;height:3px;border-radius:4px 4px 0 0;background:var(--blue)}
+.tools{gap:12px}
+.right{gap:24px;margin-left:auto}
+#mode{color:var(--muted);gap:8px;font-size:14px}
+#mode .icon{width:16px}
+.btn,.picker,.search{background:#fff;border:1px solid #dce2ed;border-radius:10px;height:42px;padding:0 16px;box-shadow:0 1px 2px #17284b08;font-size:14px;white-space:nowrap;gap:9px}
+.btn:hover,.picker:hover,.search:focus-within{border-color:#b3c2de;background:#fcfdff}
+.btn.blue{background:var(--blue);color:white;border-color:var(--blue);box-shadow:0 2px 3px #2259eb20}
+.btn.blue:hover{background:#134ad3}
+.picker{position:relative;padding:0}
+.picker .icon{position:absolute;pointer-events:none;left:14px;color:#586785}
+.picker .icon:last-child{left:auto;right:13px;width:16px}
+.picker select{appearance:none;background:transparent;border:0;height:100%;font-weight:600;padding:0 40px;min-width:183px;max-width:245px;text-overflow:ellipsis}
+.pagehead{margin:31px 0 24px;justify-content:space-between;gap:18px}
+h1{font-size:clamp(27px,2.4vw,36px);line-height:1.2;font-weight:700;letter-spacing:-1.15px}
+h2{font-size:21px;letter-spacing:-.46px;line-height:1.28}
+h3{font-size:17px;line-height:1.3}
+.card{background:white;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 2px 5px #17284b03,0 5px 16px #17284b02;min-width:0}
+.summary,.two{display:grid;grid-template-columns:1.27fr 1fr;gap:20px;margin:0 0 22px}
+.distribution{display:flex;align-items:center;padding:24px clamp(25px,3vw,49px);gap:clamp(28px,3.8vw,60px)}
+.donut{position:relative;flex:0 0 32%;max-width:185px;min-width:148px}
+.donut svg{display:block;width:100%;overflow:visible}
+.donut circle{cursor:pointer;transition:stroke-width .16s}
+.donut circle:hover,.donut circle[aria-pressed=true]{stroke-width:28}
+.donut div{position:absolute;inset:0;display:grid;place-content:center;color:var(--muted);font-size:14px;text-align:center;pointer-events:none}
+.donut b{font-size:clamp(32px,3.1vw,44px);line-height:1.12;letter-spacing:-1.8px;color:var(--ink);margin-bottom:3px}
+.legend{flex:1}
+.g0{--dot:#f25a64;--light:#fff0f1;--fg:#c92e40}
+.g1{--dot:#f7a733;--light:#fff5e3;--fg:#995803}
+.g2{--dot:#19b69b;--light:#e6f8f4;--fg:#00775e}
+.g3{--dot:#929ab5;--light:#eff1f7;--fg:#545f7c}
+.legendrow{width:100%;gap:12px;height:47px;font-weight:500;white-space:nowrap;text-align:left;border-bottom:1px solid #edf0f5;font-size:15px}
+.legendrow:last-child{border:0}
+.legendrow:hover,.legendrow[aria-pressed=true]{color:var(--blue)}
+.legendrow i,.badge i{background:var(--dot);width:10px;height:10px;border-radius:50%;flex:none}
+.legendrow b{margin-left:auto;font-size:17px}
+.legendrow span:last-child{color:var(--muted);font-size:14px;width:52px;text-align:right}
+.prediction{overflow:hidden;isolation:isolate;position:relative;border-radius:var(--radius);color:white;background:radial-gradient(ellipse at 115% 110%,#4678f9 0%,transparent 55%),radial-gradient(ellipse at 78% -120%,#457afd 0%,transparent 67%),linear-gradient(115deg,#11275d,#193d9f 66%,#2754d5);padding:24px 30px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.wave{z-index:-1;width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+.predtitle{font-weight:600;font-size:17px;gap:10px;letter-spacing:-.2px}
+.predtitle .icon{color:#abcaff;width:22px;height:22px}
+.big{font-size:46px;font-weight:650;letter-spacing:-1px;line-height:1.06;gap:15px;margin:10px 0 7px}
+.big .icon{width:35px;height:35px;stroke-width:1.5;opacity:.8}
+.big small{font-size:14px;letter-spacing:0;padding:6px 10px;border-radius:20px;background:#60e9ce25;color:#85f1d7;font-weight:600}
+.prediction p{color:#e0eaff;line-height:1.37;font-size:14px;font-weight:400}
+.prediction .btn{height:36px;font-size:14px;color:#173b8c;padding:0 14px;gap:15px;margin-top:18px;border:0;border-radius:8px}
+.prediction .btn:hover{background:#dce7ff}
+.listing{overflow:hidden;scroll-margin:10px}
+.toolbar{padding:0 24px;justify-content:space-between;gap:14px}
+.tabs{gap:clamp(15px,2vw,32px)}
+.tabs button{position:relative;height:70px;font-size:14px;color:#596783;white-space:nowrap;gap:7px}
+.tabs button:hover,.tabs [aria-pressed=true],.link{color:var(--blue)}
+.tabs small{background:#f1f3f8;border-radius:6px;padding:2px 7px;font-size:12px;line-height:1.35;color:#62718b}
+.tabs [aria-pressed=true] small,.btn.active{background:#e8efff;color:#164be0}
+.searchtools{gap:10px}
+.search{padding:0 12px;color:#74819b;height:38px;flex:1;min-width:0;background:#fafbfe;box-shadow:none}
+.search input{width:clamp(145px,14vw,250px);border:0;outline:none;background:none;color:var(--ink);height:100%}
+.search input::placeholder{color:#78859b}
+.square{width:39px;height:38px;padding:0}
+.filterstatus{padding:12px 24px;font-size:14px;gap:20px;background:#f2f6ff}
+.scroll{overflow:auto}
+table{width:100%;border-spacing:0;text-align:left;font-size:14px;line-height:1.35}
+th{background:#f8f9fc;font-size:13px;font-weight:600;color:#62718a;white-space:nowrap;border-top:1px solid var(--line);padding:13px 15px}
+th button{gap:4px}
+th button:hover,th[aria-sort=descending] button,th[aria-sort=ascending] button{color:#284997}
+th .icon{width:14px;height:14px}
+td{padding:13px 15px;border-top:1px solid #e9edf4;overflow-wrap:anywhere;max-width:225px}
+th:first-child,td:first-child{padding-left:25px}
+th:last-child,td:last-child{padding-right:24px}
+.main-table tr[data-row]{cursor:pointer}
+.main-table tbody tr:hover,.planrow:hover,.example:hover{background:#f7faff}
+.position,.muted,.sub,.reason{color:var(--muted)}
+.main-table th:first-child{width:6%}
+.main-table th:nth-child(2){width:21%}
+.main-table th:nth-child(3){width:20%}
+.main-table th:nth-child(4),.main-table th:nth-child(6){width:11%}
+.main-table th:nth-child(5){width:17%}
+.main-table th:nth-child(7){width:12%}
+.rowname,strong,.numeric{font-weight:600}
+.rowname{max-width:100%;text-align:left;overflow-wrap:anywhere;color:#1b3058}
+.rowname:hover,tr:hover .rowname{color:var(--blue)}
+.sub{display:block;font-size:13px;line-height:1.35;font-weight:400;margin-top:3px}
+.numeric{font-size:15px}
+.total{font-weight:700;font-size:16px;letter-spacing:-.25px}
+.factors{gap:7px}
+.factors>span{display:flex;background:#f5f6fa;color:#a6afc0;border-radius:7px;width:28px;height:28px;align-items:center;justify-content:center;font-weight:700}
+.factors .icon{width:16px;height:16px;stroke-width:1.9}
+.f0.yes{background:#eaf1ff;color:#3266dc}
+.f1.yes{background:#f1edff;color:#7955ce}
+.f2.yes{background:#ffefeb;color:#d15c3a}
+.f3.yes{background:#e1f7f9;color:#0c8b9b}
+.reason{font-size:13px;line-height:1.25}
+.badge{display:inline-flex;align-items:center;gap:7px;background:var(--light);color:var(--fg);padding:5px 11px;font-size:13px;font-weight:600;border-radius:20px;line-height:1.35;white-space:nowrap}
+.badge i{width:7px;height:7px}
+.openrow{color:#96a3b8;text-align:right}
+.pagination,footer{justify-content:space-between;color:var(--muted);font-size:14px}
+.pagination{padding:16px 24px;border-top:1px solid var(--line)}
+.pagination select{border:1px solid var(--line);border-radius:7px;margin-left:6px;padding:4px}
+.pages{gap:5px}
+.pages button,.bare{width:33px;height:33px;border-radius:8px}
+.pages button:hover,.bare:hover{background:var(--bg)}
+.pages button.on{background:#eaf0ff;color:var(--blue)}
+footer{margin:22px 0 36px}
+footer .link{color:#586b93}
+.link:hover{text-decoration:underline}
+.empty{padding:50px 12px;display:grid;justify-items:center;gap:14px}
+.empty>.icon{width:32px;height:32px;color:var(--muted)}
+.two{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+#body{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.summary{margin:0}
+.panel,.capacity{padding:26px 28px}
+.panel h2,.capacity h2{display:flex;align-items:center;gap:10px}
+.panel h2 .icon{width:22px;height:22px}
+.panel p,.capacity p,.dialogbody p{color:var(--muted);font-size:15px;line-height:1.6;margin-top:9px}
+.capacity{gap:18px;justify-content:space-between}
+.limits{gap:4px;background:var(--bg);padding:5px;border-radius:11px}
+.limits button{padding:8px 17px;border-radius:7px}
+.limits [aria-pressed=true]{background:var(--blue);color:white}
+.panel .big{margin:21px 0 0}
+.panel .big small{font-size:14px;color:#4f6284;background:#f1f4fa}
+.modern{background:linear-gradient(118deg,#112862,#254fc4);color:#fff;border:0}
+.modern p{color:#dee7ff}
+.modern .big small{color:#8efbe0;background:#43efb220}
+.progress{margin:22px 0;height:8px;background:#eef0f6;border-radius:9px}
+.progress div{background:#99a5bc;height:100%;border-radius:9px}
+.modern .progress{background:#ffffff24}
+.modern .progress div{background:#63ddcd}
+.metrics{justify-content:space-between;gap:10px;font-size:14px}
+.metrics b{display:block;font-size:19px;margin-top:3px}
+.systemresult .scroll{margin:20px -28px -16px}
+.cleared{color:#087d62;font-weight:600}
+.planrow,.example{display:grid;width:100%;grid-template-columns:24px minmax(0,1fr) 65px auto 20px;align-items:center;gap:12px;padding:14px 0;text-align:left;overflow-wrap:anywhere;border-bottom:1px solid var(--line);font-size:14px;font-weight:500}
+.planrow:last-child,.example:last-child{border:0}
+.planrow>.icon,.example>.icon{color:var(--muted)}
+.example{grid-template-columns:minmax(160px,24%) 1fr auto 22px;gap:18px;font-size:15px}
+.keyrow,.threshold{gap:13px;padding:13px 0;border-bottom:1px solid var(--line);font-size:15px}
+.keyrow b{margin-left:auto}
+.threshold{min-height:55px}
+.threshold .badge{min-width:124px}
+.copy p{margin:11px 0 17px}
+dialog{background:white;border:0;box-shadow:0 20px 60px #10204d30;color:var(--ink);border-radius:18px;width:min(510px,94%);max-height:91dvh;padding:0;overscroll-behavior:contain}
+dialog.wide{width:min(560px,94%)}
+dialog::backdrop{background:#0b183f61;backdrop-filter:blur(3px)}
+body:has(dialog[open]){overflow:hidden}
+.dialogtop{padding:19px 24px;border-bottom:1px solid var(--line);justify-content:space-between;gap:15px;position:sticky;top:0;background:white;z-index:2;overflow-wrap:anywhere}
+.bare{flex-shrink:0}
+.dialogbody{padding:20px 24px 25px;overflow-wrap:anywhere}
+.dialogbody>p:first-child{margin-top:0}
+.decision{gap:12px;font-size:15px}
+dl{display:grid;grid-template-columns:32% auto;gap:8px;margin:20px 0}
+dt{color:var(--muted)}
+dd{margin:0;font-weight:500}
+.dialogbody h3{margin:20px 0 5px}
+.finalscore{padding:15px 0 0;justify-content:space-between}
+.finalscore strong{font-size:23px}
+.space,details{margin-top:18px}
+.notice,#importError{color:#94441d;background:#fff2e6;border-radius:10px;padding:13px;margin:13px 0}
+.notice p{margin-top:4px;color:inherit}
+.dialogbody label{display:block;margin:14px 0 7px;font-weight:600}
+.dialogbody input,.dialogbody select{display:block;margin-top:7px;width:100%;padding:10px;font-size:14px;font-weight:400;background:var(--gray);border:1px solid #d7dfee;border-radius:9px}
+.dialogbody .link{font-size:14px}
+.dialogbtn{margin-top:24px;justify-content:space-between;gap:10px}
+input::file-selector-button{border:0;background:#e6ecff;color:#2049b5;font:inherit;font-weight:600;padding:6px 10px;border-radius:6px;cursor:pointer;margin-right:12px}
+summary{cursor:pointer;font-weight:600}
+#issues{background:#f7f9ff;border-top:1px solid var(--line);padding:16px 21px}
+#issues p{font-size:13px;color:#58657d;margin-top:8px}
+.issue-list{display:flex;flex-wrap:wrap;gap:7px}
+.issue-list button{font-size:13px;background:white;border-radius:8px;border:1px solid #dfe5f0;padding:7px 10px;text-align:left;color:#3a4b68;font-weight:500}
+.issue-list button:hover,.issue-list button[aria-pressed=true]{color:#1b50c6;background:#e8efff;border-color:#aec6f5}
+.dialogbody .without{display:flex;align-items:center;font-size:14px;font-weight:400;gap:9px;margin:9px 0}
+.dialogbody .without input{display:inline;width:16px;height:16px;margin:0;accent-color:var(--blue)}
+.dialogbody input:disabled{opacity:.55}
+.prediction h2{margin-bottom:7px}
+.prediction h2+p{line-height:1.55}
+details b{display:block;margin:12px 0 6px}
+code{font-size:13px;white-space:normal;overflow-wrap:anywhere}
+#toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:13px 20px;border-radius:12px;z-index:10;max-width:90vw;box-shadow:0 4px 10px #16264526}
+.main-table .pending td:first-child{background:#f2f4fa;color:#505d7d;font-weight:600;display:table-cell;padding:12px 24px;font-size:13px;max-width:none}
+@media(max-width:1160px){
+  .wrap{width:94%}
+  .top{gap:34px}
+  .right,nav{gap:18px}
+  .summary{grid-template-columns:1.26fr 1fr}
+  .distribution{padding:18px 22px;gap:24px}
+  .legendrow{font-size:14px;gap:9px}
+  .prediction{padding:22px}
+  .toolbar{padding:0 18px}
+  .tabs{gap:17px}
+  .tabs button{gap:5px}
+  .tabs small{padding:2px 5px}
+  td,th{padding-left:10px;padding-right:10px}
+  .panel,.capacity{padding:21px}
+  .systemresult .scroll{margin:18px -21px -10px}
+  .metrics{font-size:13px}
+}
+@media(max-width:1000px){
+  #mode{display:none}
+  .wrap{width:95%}
+  .legendrow{font-size:13px;gap:7px}
+  .legendrow b{font-size:15px}
+  .legendrow span:last-child{font-size:13px;width:42px}
+  .distribution{gap:14px;padding:15px}
+  .donut{min-width:120px}
+  .prediction{padding:18px}
+  .predtitle{font-size:16px}
+  .prediction p{font-size:13px}
+  .summary,.two,#body{gap:14px}
+  .toolbar{flex-direction:column-reverse;padding:16px 18px 0;gap:0;align-items:stretch}
+  .search input{width:100%}
+  .tabs button{height:56px}
+  .tabs{gap:24px}
+  .main-table td,.main-table th{padding:12px 8px}
+  .main-table td:first-child,.main-table th:first-child{padding-left:14px}
+  .main-table th:nth-child(2),.main-table th:nth-child(3){width:18%}
+  .factors{gap:4px}
+  .factors>span{width:25px;height:25px}
+  .panel .big{font-size:36px;gap:10px}
+  .planrow{gap:8px;grid-template-columns:17px minmax(0,1fr) 44px auto 16px}
+  .planrow .badge{font-size:12px;padding:4px 7px}
+  .threshold{font-size:14px}
+  .threshold .badge{min-width:110px}
+}
+@media(max-width:850px){
+  .distribution .legendrow span:last-child{display:none}
+  .top{gap:22px}
+  .logo{font-size:23px}
+  nav{gap:15px}
+  nav button{gap:6px;font-size:14px}
+  .tabs{gap:18px}
+  .pagehead{margin:24px 0 18px}
+  .btn{padding:0 12px}
+  .prediction p br{display:none}
+  .metrics{flex-wrap:wrap}
+  .panel,.capacity{padding:17px}
+  .systemresult .scroll{margin:16px -17px -8px}
+  .panel .big small{font-size:12px}
+  .metrics span{flex:1}
+}
+@media(max-width:760px){
+  .wrap{width:calc(100% - 32px)}
+  .top{height:auto;flex-wrap:wrap;gap:8px;padding-top:12px}
+  nav{order:3;flex:0 0 100%;height:44px;justify-content:space-between;gap:8px}
+  nav .icon{width:16px;height:16px}
+  .logo svg{width:30px}
+  .tools{gap:9px}
+  .btn,.picker{height:39px;font-size:13px;padding:0 12px}
+  .picker{padding:0;flex:1;min-width:0}
+  .picker select{width:100%;max-width:none;min-width:0;padding:0 33px}
+  .picker .icon{left:10px;width:16px}
+  .picker .icon:last-child{right:9px}
+  h1{font-size:26px;letter-spacing:-.7px}
+  h2{font-size:19px}
+  .pagehead{flex-direction:column;align-items:stretch;gap:15px;margin:21px 0 16px}
+  .summary,.two{grid-template-columns:minmax(0,1fr)}
+  .distribution{padding:16px 22px;gap:24px}
+  .distribution .legendrow span:last-child{display:inline}
+  .donut{min-width:0;flex:0 0 31%}
+  .legendrow{height:38px;font-size:14px}
+  .donut b{font-size:32px}
+  .donut div{font-size:13px}
+  .prediction{padding:18px 22px}
+  .prediction .btn{font-size:13px;height:34px;margin-top:12px}
+  .big{margin:7px 0 5px;font-size:36px;gap:10px}
+  .big small{padding:5px 9px;font-size:13px}
+  .prediction p{max-width:275px}
+  .toolbar{padding:14px 14px 0}
+  .tabs{gap:15px;overflow-x:auto;margin:0 -14px;padding:0 14px;scrollbar-width:thin}
+  .tabs button{font-size:13px;height:49px;flex-shrink:0}
+  .tabs [aria-pressed=true]:after{bottom:0}
+  .main-table,.main-table tbody{display:block}
+  .main-table thead{display:none}
+  .main-table tr{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) auto;gap:9px 5px;align-items:start;padding:15px 14px;border-top:1px solid var(--line)}
+  .main-table tr td{padding:0!important;border:0;display:block;font-size:13px;max-width:none}
+  .main-table tr td:first-child,.main-table .openrow{display:none}
+  .main-table .pending{display:block;background:#f2f4fa}
+  .main-table .pending td:first-child{display:block;padding:0!important}
+  .main-table td:nth-child(2){grid-area:1/1}
+  .main-table td:nth-child(3){grid-area:1/2}
+  .main-table td:nth-child(7){grid-area:1/3;justify-self:end}
+  .main-table td:nth-child(4){grid-area:2/1;align-self:center}
+  .main-table td:nth-child(4):before{content:"Сканер ";font-weight:400;color:var(--muted)}
+  .main-table td:nth-child(5){grid-area:2/2/3/4;justify-self:end;align-self:center}
+  .main-table td:nth-child(6){grid-area:2/2;align-self:center}
+  .main-table td:nth-child(6):before{content:"Балл ";font-weight:400;color:var(--muted)}
+  .main-table td:nth-child(5):has(.reason){grid-area:3/1/4/4;justify-self:start}
+  .main-table .sub,.reason{font-size:12px}
+  .total{font-size:14px}
+  .main-table .badge{font-size:12px;padding:4px 8px;gap:5px}
+  .main-table .factors>span{width:23px;height:23px}
+  .main-table .factors .icon{width:14px;height:14px}
+  .pagination{font-size:13px;flex-wrap:wrap;gap:10px;padding:13px 15px}
+  .pages{order:3;justify-content:center;flex:1 0 100%;gap:3px}
+  .pages button{width:29px;height:30px}
+  footer{flex-direction:column;gap:10px;font-size:13px;text-align:center}
+  .capacity{align-items:stretch;flex-direction:column}
+  .limits button{flex:1}
+  .panel p,.dialogbody p,.capacity p,.keyrow,.threshold,dl{font-size:14px}
+  .systemresult table{min-width:625px}
+  .example{grid-template-columns:1fr auto 20px;gap:8px}
+  .example .math{grid-area:2/1/3/4}
+  .dialogbody{padding:14px 18px 20px}
+  .dialogtop{padding:14px 18px}
+  .dialogbtn{flex-wrap:wrap}
+  .decision{align-items:flex-start;font-size:14px}
+  #toast{min-width:80%;bottom:16px}
+}
+@media(max-width:500px){
+  .distribution{gap:18px;padding:15px 17px}
+  .distribution .legendrow span:last-child{display:none}
+  .legendrow{font-size:13px;height:33px}
+  .legendrow i{width:8px;height:8px}
+  .donut b{font-size:26px;letter-spacing:-.7px}
+  .donut div{font-size:12px}
+  .tabs{display:grid;grid-template-columns:repeat(5,max-content);gap:0;justify-content:space-between}
+  .tabs small{display:none}
+  .tabs button{font-size:12px}
+  .main-table td:nth-child(5){grid-area:3/1/4/4;justify-self:start}
+  .main-table tr:not(:has(.reason)) td:nth-child(5){grid-area:2/1/3/4;justify-self:end}
+  .main-table td:nth-child(6){grid-area:2/1/3/4;margin-left:100px;justify-self:start}
+  .main-table .factors>span{width:21px;height:21px}
+  .main-table .badge{font-size:11px;padding:4px 6px}
+  .planrow{grid-template-columns:16px minmax(0,1fr) 43px auto}
+  .planrow>.icon{display:none}
+  .metrics{font-size:12px}
+  .panel .big{font-size:33px}
+  .panel .big small{margin-left:auto}
+  .dialogbtn .btn{flex:1}
+  .top nav button{font-size:13px}
+}
+@media(max-width:375px){
+  .wrap{width:calc(100% - 20px)}
+  .logo{font-size:21px;gap:5px}
+  nav .icon{display:none}
+  .distribution{padding:10px;gap:11px}
+  .tabs button{font-size:11px}
+  .main-table td:nth-child(6){margin-left:87px}
+  .main-table tr{padding:13px 10px}
+  .main-table .factors{gap:2px}
+  .main-table .factors>span{width:19px;height:19px}
+  .panel .big small{font-size:11px;letter-spacing:-.3px}
+  .panel .big{gap:6px}
+}
+@media print{
+  header,.pagehead .tools,.searchtools,.dialogbtn,footer,.pagination,.prediction button{display:none}
+  .wrap{width:100%}
+  .card,.prediction,tr{break-inside:avoid}
+  .prediction,.modern{background:white;color:var(--ink)}
+  .prediction p,.modern p,.big small,.modern .big small{color:var(--ink)}
+  body{background:white}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="iListOrdered" viewBox="0 0 24 24"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></symbol><symbol id="iChartNoAxesColumn" viewBox="0 0 24 24"><path d="M5 21v-6"/><path d="M12 21V3"/><path d="M19 21V9"/></symbol><symbol id="iBookOpen" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol><symbol id="iUpload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol><symbol id="iBuilding2" viewBox="0 0 24 24"><path d="M10 12h4"/><path d="M10 8h4"/><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/></symbol><symbol id="iChevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol><symbol id="iDownload" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol><symbol id="iDatabase" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol><symbol id="iChevronRight" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol><symbol id="iChevronLeft" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol><symbol id="iArrowRight" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol><symbol id="iArrowDown" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol><symbol id="iArrowUp" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol><symbol id="iArrowUpRight" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol><symbol id="iArrowDownRight" viewBox="0 0 24 24"><path d="m7 7 10 10"/><path d="M17 7v10H7"/></symbol><symbol id="iSearch" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol><symbol id="iSlidersHorizontal" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol><symbol id="iX" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol><symbol id="iGlobe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol><symbol id="iBriefcaseBusiness" viewBox="0 0 24 24"><path d="M12 12h.01"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M22 13a18.15 18.15 0 0 1-20 0"/><rect width="20" height="14" x="2" y="6" rx="2"/></symbol><symbol id="iFileCode2" viewBox="0 0 24 24"><path d="M4 12.15V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-3.35"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m5 16-3 3 3 3"/><path d="m9 22 3-3-3-3"/></symbol><symbol id="iUsersRound" viewBox="0 0 24 24"><path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></symbol><symbol id="iClock3" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6h4"/></symbol><symbol id="iCalendarDays" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></symbol><symbol id="iCircleCheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="iCircleHelp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol><symbol id="iCircleAlert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></symbol><symbol id="iInfo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol><symbol id="iListFilter" viewBox="0 0 24 24"><path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/></symbol><symbol id="iArrowLeft" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol><symbol id="iRotateCcw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol><symbol id="iFileSpreadsheet" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></symbol><symbol id="iCheck" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="iCircleDashed" viewBox="0 0 24 24"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></symbol><symbol id="iTrendingDown" viewBox="0 0 24 24"><path d="M16 17h6v-6"/><path d="m22 17-8.5-8.5-5 5L2 7"/></symbol><symbol id="iCheckCheck" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></symbol><symbol id="iLayers3" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></symbol><symbol id="iServer" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol><symbol id="iShieldCheck" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol><symbol id="iChartNoAxesCombined" viewBox="0 0 24 24"><path d="M12 16v5"/><path d="M16 14v7"/><path d="M20 10v11"/><path d="m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15"/><path d="M4 18v3"/><path d="M8 14v7"/></symbol><symbol id="iTimer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol><symbol id="iCircleMinus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></symbol><symbol id="iEllipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol><symbol id="iCircleX" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol><symbol id="iChevronUp" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol><symbol id="iExternalLink" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol><symbol id="iFlaskConical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></symbol><symbol id="iPlay" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol><symbol id="iArrowDownToLine" viewBox="0 0 24 24"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></symbol><symbol id="iScale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></symbol><symbol id="iMoveRight" viewBox="0 0 24 24"><path d="M18 8L22 12L18 16"/><path d="M2 12H22"/></symbol><symbol id="iListChecks" viewBox="0 0 24 24"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></symbol></defs></svg>
+<header>
+ <div class="wrap top">
+  <button class="logo" data-view="queue" aria-label="Ранжир · на главную">
+    <svg viewBox="0 0 38 38" width="36" height="36" fill="none" aria-hidden="true">
+     <path d="M2 25 19 34 36 25 36 30 19 39 2 30Z" transform="translate(0 -2)" fill="#9ab7ff"/>
+     <path d="M2 15 19 24 36 15 36 20 19 29 2 20Z" fill="#5687ff"/>
+     <path d="M2 10 19 1 36 10 19 19Z" fill="#2258f2"/><path d="M19 1 36 10 19 19Z" fill="#1442d5"/>
+    </svg>Ранжир
+  </button>
+  <nav aria-label="Разделы">
+   <button data-view="queue"><svg class="icon" aria-hidden="true"><use href="#iListOrdered"></use></svg> Очередь</button>
+   <button data-view="compare"><svg class="icon" aria-hidden="true"><use href="#iChartNoAxesColumn"></use></svg> Сравнение</button>
+   <button data-view="rules"><svg class="icon" aria-hidden="true"><use href="#iBookOpen"></use></svg> Правила</button>
+  </nav>
+  <div class="right tools"><span id="mode"></span><button class="btn" data-action="import"><svg class="icon" aria-hidden="true"><use href="#iUpload"></use></svg> Загрузить CSV</button></div>
+ </div>
+</header>
+<main class="wrap">
+ <section class="pagehead">
+   <h1 id="page-title"></h1>
+   <div class="tools">
+     <label class="picker"><svg class="icon" aria-hidden="true"><use href="#iBuilding2"></use></svg><select id="client" aria-label="Фильтр по клиенту"></select><svg class="icon" aria-hidden="true"><use href="#iChevronDown"></use></svg></label>
+     <button class="btn blue" id="export" data-action="export"><svg class="icon" aria-hidden="true"><use href="#iDownload"></use></svg> Экспорт CSV</button>
+   </div>
+ </section>
+ <div id="body"></div>
+ <footer><span id="foot"></span><button class="link" data-action="import"><svg class="icon" aria-hidden="true"><use href="#iDatabase"></use></svg> Управление данными</button></footer>
+</main>
+<dialog id="modal" aria-labelledby="modal-title"></dialog>
+<div role="status" id="toast" hidden></div>
+<noscript>Для работы приложения включите JavaScript в браузере.</noscript>
+<script>
+// Вычисления не зависят от интерфейса и входных полей с готовым приоритетом.
+const Engine = (() => {
+  const scanFields = ['client','system_id','vuln_id','service','score','published','description'];
+  const sysFields = ['client','system_id','purpose','internet','personal_data','critical','downtime'];
+  const labels = ['До 72 часов','В течение месяца','Принять риск','Требуют уточнения'];
+  const weights = [
+    ['internet',3,'Доступ из интернета','Нет доступа из интернета'],
+    ['critical',2,'Критична для бизнеса','Не критична для бизнеса'],
+    ['published',2,'Способ эксплуатации опубликован','Нет опубликованного способа'],
+    ['personal_data',1,'Есть персональные данные','Нет персональных данных']
+  ];
+  function fail(message){ throw new Error(message); }
+  function csv(rows, fields){
+    const encode = v => {
+      let s = String(v ?? '');
+      if (/^[\s\u0000-\u001f]*[=+@-]/.test(s)) s = "'"+s;
+      return /[;"\r\n]/.test(s) ? '"'+s.replaceAll('"','""')+'"' : s;
+    };
+    return '\ufeff'+[fields, ...rows.map(row=>fields.map(k=>row[k]))].map(r=>r.map(encode).join(';')).join('\r\n')+'\r\n';
+  }
+  function parseCSV(text, kind){
+    const scanner = kind==='scan';
+    const which = scanner ? 'Сканер' : 'Паспорта';
+    const fields = scanner ? scanFields : sysFields;
+    const error = m => fail(which+' · '+m);
+    // Убирать табуляцию со всего файла нельзя: она может обозначать пустое поле.
+    text = text.replace(/^\uFEFF/,'').replace(/^(?:[ \t]*\r?\n)+/,'');
+    if(!text.trim() || text.includes('\u0000')) error('нужен непустой текстовый CSV.');
+    const directive=text.match(/^sep=([;,\t])(?:\r\n|[\n\r])/i);
+    if(directive)text=text.slice(directive[0].length);
+    const head = text.split(/[\r\n]/,1)[0];
+    const sep = directive?.[1]??[';',',','\t'].sort((a,b)=>head.split(b).length-head.split(a).length)[0];
+    let rows=[], row=[], val='', quoted=false, closed=false, keys=null;
+    for(let i=0;i<=text.length;i++){
+      const ch=text[i]??'\n';
+      if(quoted){
+        if(ch==='"' && text[i+1]==='"'){ val+='"'; i++; }
+        else if(ch==='"'){quoted=false; closed=true;}
+        else val+=ch;
+        continue;
+      }
+      if(ch===sep || ch==='\n' || ch==='\r'){
+        row.push(val.trim()); val=''; closed=false;
+        if(ch===sep) continue;
+        if(row.some(Boolean)){
+          if(!keys){
+            keys=row.map(k=>k.toLowerCase());
+            if(scanner && !keys.includes('score') && !keys.includes('vuln_id'))
+              error('нет столбцов score или vuln_id. Проверьте, что это выгрузка сканера.');
+            if(!scanner && (!keys.includes('client') || !keys.includes('system_id') ||
+                (!sysFields.slice(2).some(k=>keys.includes(k)) && (keys.includes('vuln_id')||keys.includes('score')))))
+              error('для паспортов нужны столбцы client и system_id. Проверьте порядок файлов.');
+            if(new Set(keys).size!==keys.length) error('повторяются заголовки столбцов.');
+          } else {
+            if(row.length!==keys.length) error('запись '+(rows.length+1)+', ожидалось полей: '+keys.length+', получено: '+row.length+'.');
+            rows.push(Object.fromEntries(fields.map(k=>[k,row[keys.indexOf(k)]??''])));
+          }
+        }
+        row=[];
+      } else if(ch==='"' && !val && !closed) quoted=true;
+      else if(closed && !/\s/.test(ch)) error('лишние символы после кавычек, запись '+(rows.length+1)+'.');
+      else val+=ch;
+    }
+    if(quoted) error('не закрыты кавычки.');
+    if(!keys || (scanner && !rows.length)) error('не найдены данные.');
+    return rows;
+  }
+  function flag(raw) {
+    const v=String(raw??'').trim().toLowerCase();
+    if(['да','yes','true','1'].includes(v)) return true;
+    if(['нет','no','false','0'].includes(v)) return false;
+    return null;
+  }
+  const sysKey = r => JSON.stringify([r.client,r.system_id]);
+  const priorityOrder=(a,b)=>a.group-b.group || (b.total??0)-(a.total??0) ||
+    (a.group===3?0:b.score-a.score) || a.idx-b.idx;
+  function rank(scan,systems){
+    const passports = new Map();
+    for(const s of systems){
+      if(!s.client || !s.system_id) fail('В паспорте отсутствует клиент или system_id. Укажите оба значения.');
+      if(passports.has(sysKey(s))) fail('Повтор паспорта: '+s.client+' / '+s.system_id+'.');
+      passports.set(sysKey(s),s);
+    }
+    const seen=new Map();
+    const rows=scan.map((s,idx)=>{
+      const key=sysKey(s), passport=passports.get(key);
+      const reasons=[];
+      const raw=String(s.score??'').trim().replace(',','.');
+      const score=/^\d+(?:\.\d)?$/.test(raw) && +raw<=10 ? +raw : null;
+      if(!s.client) reasons.push('Не указан клиент');
+      if(!s.system_id) reasons.push('Нет ID системы');
+      if(!s.vuln_id) reasons.push('Нет ID уязвимости');
+      if(!s.service) reasons.push('Не указан сервис');
+      if(score===null) reasons.push(raw?'Некорректная оценка сканера':'Нет оценки сканера');
+      const flags={published:flag(s.published)};
+      if(!passport){
+        if(s.client && s.system_id)reasons.push('Нет паспорта системы');
+      }
+      else {
+        flags.internet=flag(passport.internet);
+        flags.personal_data=flag(passport.personal_data);
+        flags.critical=flag(passport.critical);
+        if(flags.internet===null) reasons.push('Неизвестен доступ из интернета');
+        if(flags.critical===null) reasons.push('Неизвестна критичность для бизнеса');
+        if(flags.personal_data===null) reasons.push('Нет сведений о персональных данных');
+      }
+      if(s.client && s.system_id && s.vuln_id && s.service && score!==null){
+        const id=JSON.stringify([s.client,s.system_id,s.vuln_id,s.service]);
+        const signature=JSON.stringify([score,flags.published]);
+        if(!seen.has(id))seen.set(id,{signature,indices:[],conflict:false});
+        const item=seen.get(id);
+        item.indices.push(idx);
+        if(signature!==item.signature)item.conflict=true;
+      }
+      return {idx,source:s,passport,key,flags,score,reasons};
+    });
+    for(const {indices,conflict} of seen.values()){
+      if(indices.length===1)continue;
+      for(const idx of indices){
+        const row=rows[idx];
+        if(conflict)row.reasons.push('Расхождение в оценке или сведениях о публикации');
+        else if(idx!==indices[0])row.reasons.push('Повтор записи сканера');
+        else continue;
+        row.related=indices[0]===idx?indices[1]+1:indices[0]+1;
+      }
+    }
+    return rows.map(row=>{
+      const {flags,score,reasons}=row;
+      const points=weights.reduce((sum,[k,w])=>sum+(flags[k]===true?w:0),0);
+      const total=reasons.length ? null : Math.round(score*10+points*10)/10;
+      const group=total===null?3:total>=13?0:total>=7?1:2;
+      const facts=weights.flatMap(([k,,yes,no])=>flags[k]===true?[yes]:flags[k]===false?[no]:[]);
+      const display=n=>n.toFixed(1).replace('.',',');
+      const explanation=reasons.length?reasons.join('. ')+(row.related?'. Сравните с записью № '+row.related:''):
+        ['Оценка '+display(score),...facts,'Итог '+display(total)].join('. ');
+      return {...row,group,total,explanation};
+    }).sort(priorityOrder);
+  }
+  function simulate(rows,limit=10){
+    const urgent=rows.filter(r=>r.group===0);
+    const monitored=new Map();
+    for(const r of urgent){
+      if(r.flags.internet && r.flags.critical){
+        if(!monitored.has(r.key)) monitored.set(r.key,{source:r.source,passport:r.passport,before:0});
+        monitored.get(r.key).before++;
+      }
+    }
+    const old=rows.filter(r=>r.group!==3 && r.score>=9).sort((a,b)=>b.score-a.score || a.idx-b.idx).slice(0,limit);
+    const modern=rows.filter(r=>r.group<=1).sort(priorityOrder).slice(0,limit);
+    function evaluate(selected){
+      const fixed=selected.filter(r=>r.group===0);
+      const remaining=new Map([...monitored].map(([key,v])=>[key,v.before]));
+      for(const row of fixed) if(remaining.has(row.key)) remaining.set(row.key,remaining.get(row.key)-1);
+      const out=[...remaining.values()].filter(n=>n===0).length;
+      return {selected,remaining,out,after:monitored.size-out,urgentLeft:urgent.length-fixed.length,fixed:fixed.length};
+    }
+    return {monitored, before:monitored.size,urgent:urgent.length,old:evaluate(old),modern:evaluate(modern)};
+  }
+  return {scanFields,sysFields,labels,weights,csv,parseCSV,rank,simulate};
+})();
+if(typeof module!=='undefined') module.exports=Engine;
+
+// Вымышленные данные. Одинаковое начальное значение даёт воспроизводимую выгрузку.
+function makeDemo(){
+  let state=7331;
+  const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  const between=(a,b)=>Math.floor(a+random()*(b-a+1))/10;
+  const customers=[
+    ['СеверМаркет','KASSA-01','Кассовый сервер','Продажи остановятся','SHOP-02','Интернет-магазин','Покупки станут недоступны'],
+    ['Маяк Транс','BOOK-01','Бронирование билетов','Продажа билетов остановится','ROUTE-02','Диспетчерский портал','Остановится выпуск маршрутов'],
+    ['Линия Плюс','PAY-01','Платёжный шлюз','Приём платежей остановится','CAB-02','Личный кабинет','Клиенты потеряют доступ к услугам']
+  ];
+  const descriptions=['Ошибка проверки прав','Нарушение изоляции сеансов','Проблема обработки запросов','Недостаточная проверка данных','Ошибка управления доступом','Раскрытие технических сведений','Устаревший компонент','Ошибка проверки токена','Избыточные права процесса','Недостаточная защита сессии','Ошибка обработки данных','Неверные настройки доступа','Ошибка проверки формата','Нарушение целостности данных','Небезопасные настройки модуля','Неполная проверка разрешений','Утечка служебных данных','Ошибка управления ресурсами','Ошибка обработки исключений','Неполная проверка параметров','Нарушение границ доступа','Дефект контроля сессий','Недостаточная фильтрация данных','Ошибка проверки сертификата','Неверная политика доступа','Нарушение изоляции данных','Ошибка обработки заголовков','Устаревшая библиотека','Ошибка работы с кэшем','Избыточное журналирование'];
+  const systems=[],scan=[];
+  const yn=b=>b?'да':'нет';
+  const services=[
+    ['API операций','Веб-шлюз','Сервис сессий','Модуль оплаты'],
+    ['Веб-интерфейс','API клиентов','Сервис входа','Шлюз запросов'],
+    ['Портал','Форма обратной связи','Сервис поиска','Модуль каталога'],
+    ['База данных','Хранилище','Сервис отчётов','Импорт данных'],
+    ['Тестовый API','Стенд сборки','Сервис тестов','Веб-сервер'],
+    ['Внутренний портал','Файловый сервис','Сервис печати','Планировщик']
+  ];
+  customers.forEach(([client,id1,p1,d1,id2,p2,d2],c)=>{
+    const models=[
+      [id1,p1,1,1,1,d1,12],
+      [id2,p2,1,c!==1,1,d2,20],
+      ['SITE-0'+(c+1),'Справочный сайт',1,c===0,0,'Задержка ответов на обращения',18],
+      ['DATA-0'+(c+1),'Внутренняя база заказов',0,1,1,'Сборка заказов остановится',20],
+      ['TEST-0'+(c+1),'Учебный стенд',0,0,0,'Перенос внутреннего тестирования',29],
+      ['STAFF-0'+(c+1),'Сервисы для сотрудников',0,c===1,0,'Временные неудобства для сотрудников',c===2?16:21]
+    ];
+    models.forEach(([system_id,purpose,web,pd,biz,downtime,count],k)=>{
+      systems.push({client,system_id,purpose,internet:k===5&&c===2?'':yn(web),personal_data:yn(pd),critical:yn(biz),downtime});
+      for(let j=0;j<count;j++){
+        let score=between(15,94),published=random()<0.23?'да':random()<0.17?'':'нет';
+        if(k===0){
+          const urgent=[[9.8,8.4,7.7],[9.6,8.1],[9.5,8.7]][c];
+          score=urgent[j]??between(16,66); published=j<urgent.length?'да':(j===9?'':'нет');
+        } else if(k===1){
+          if(j<5){ score=[7.4,6.8,6.5,6.2,6.0][j];published='да'; }
+          else if(j===5){score=9.0;published='нет';}
+          else score=between(22,76);
+        } else if(k===2){
+          if(j<3){score=[9.4,8.5,8.2][j];published='да';}
+          if(j===5){score=6.8;published='нет';}
+        } else if(k===3 && j<4){ score=between(83,95);published='да'; }
+        else if(k===4){
+          if(j<4){score=[10,9.9,9.7,9.6][j];published='нет';}
+          else {score=between(11,70);published=j===10?'да':'нет';}
+          if(j===5) score=6.8;
+        } else if(k===5 && j===1){score=6.8;published='нет';}
+        const n=(j+5*c+3*k)%descriptions.length;
+        const service=services[k][(c+k+j)%4];
+        scan.push({client,system_id,vuln_id:'SIM-'+String(1001+120*c+models.slice(0,k).reduce((s,m)=>s+m[6],0)+j),
+          service:k===2&&j===14?'':service,score:k===3&&j===18?'':score.toFixed(1),published,description:descriptions[n]});
+      }
+    });
+  });
+  for(let i=0;i<5;i++) scan.push({client:customers[2][0],system_id:'ARCH-04',vuln_id:'SIM-'+(1356+i),service:i?'Архив':'',score:(7.2+i*.3).toFixed(1),published:'',description:descriptions[i]});
+  for(let i=scan.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[scan[i],scan[j]]=[scan[j],scan[i]];}
+  for(const row of scan)row.score=row.score.replace('.',',');
+  return {scan,systems};
+}
+if(typeof module!=='undefined') module.exports=makeDemo;
+
+'use strict';
+const $=sel=>document.querySelector(sel);
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ic=name=>`<svg class="icon" aria-hidden="true"><use href="#i${name}"></use></svg>`;
+const num=value=>value==null?'—':value.toFixed(1).replace('.',',');
+const plural=(n,a,b,c)=>n+' '+(n%100>=11&&n%100<=14?c:n%10===1?a:n%10>=2&&n%10<=4?b:c);
+const cnt=n=>plural(n,'запись','записи','записей');
+const systemsCount=n=>plural(n,'система','системы','систем');
+const clientName=r=>r.source.client||'Без клиента';
+const colors=['#f25a64','#f7a733','#19b69b','#929ab5'];
+const groups=Engine.labels;
+const groupShort=['72 часа','Месяц','Принять риск','Уточнить'];
+const factorIcons=['Globe','BriefcaseBusiness','FileCode2','UsersRound'];
+const unknown=['Доступ из интернета неизвестен','Критичность для бизнеса неизвестна','Нет сведений о публикации','Нет сведений о персональных данных'];
+const state={view:'queue',client:'*',group:-1,page:1,per:10,q:'',limit:10,filters:{},issue:'',sort:'rank',direction:1};
+const titles={queue:'Очередь устранения',compare:'Сравнение за неделю',rules:'Правила приоритета'};
+const modal=$('#modal');
+let db,ranked,scoped,clients,simulation,sourceName,timer;
+function toast(msg){
+  clearTimeout(timer);
+  $('#toast').textContent=msg; $('#toast').hidden=false;
+  timer=setTimeout(()=>$('#toast').hidden=true,3600);
+}
+function download(name,contents){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([contents],{type:'text/csv;charset=utf-8'}));
+  a.download=name; document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2500);
+}
+function opt(value,label,isSelected=false){
+  return `<option value="${esc(value)}"${isSelected?' selected':''}>${esc(label)}</option>`;
+}
+function resetFilters(){
+  Object.assign(state,{page:1,group:-1,q:'',filters:{},issue:'',sort:'rank',direction:1});
+}
+function load(data,name){
+  const evaluated=Engine.rank(data.scan,data.systems);
+  db=data; ranked=evaluated; sourceName=name;
+  clients=[...new Set(ranked.map(r=>r.source.client))].sort((a,b)=>a.localeCompare(b,'ru'));
+  $('#client').innerHTML=opt('*','Все клиенты')+clients.map((client,i)=>opt(i,client||'Без клиента')).join('');
+  state.view='queue'; state.client='*'; state.limit=10;resetFilters();
+  $('#mode').innerHTML=ic('Database')+esc(name);
+  render();
+}
+function render(){
+  scoped=ranked.filter(r=>state.client==='*'||r.source.client===clients[+state.client]).map((r,index)=>({...r,rank:r.group===3?null:index+1}));
+  simulation=Engine.simulate(scoped,state.limit);
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===state.view?'page':'false'));
+  $('#page-title').textContent=titles[state.view];
+  $('#export').hidden=state.view==='rules';
+  $('#export').innerHTML=ic('Download')+(state.view==='compare'?'Планы в CSV':'Экспорт CSV');
+  $('#export').disabled=state.view==='compare'&&!simulation.modern.selected.length&&!simulation.old.selected.length;
+  $('#export').title=state.view==='compare'?'Скачать оба плана на неделю':'';
+  const nClients=new Set(scoped.map(r=>r.source.client).filter(Boolean)).size;
+  const nSystems=new Set(scoped.filter(r=>r.source.system_id&&r.source.client).map(r=>r.key)).size;
+  $('#foot').textContent=[sourceName,cnt(scoped.length),systemsCount(nSystems),plural(nClients,'клиент','клиента','клиентов')].join('  ·  ');
+  if(state.view==='queue') queueView();
+  if(state.view==='compare') comparisonView();
+  if(state.view==='rules') rulesView();
+}
+function wave(){
+  let lines='';
+  for(let i=0;i<42;i++){
+    const t=i/41;
+    lines+=`<path d="M 0 ${194+t*110} C 156 ${190+t*210}, 180 ${70+t*175}, 320 ${145+t*72} S 510 ${130-t*175}, 640 ${10+t*180}" opacity="${.48+.38*Math.cos(4*t)}"/>`;
+  }
+  return `<svg class="wave" viewBox="0 0 600 240" preserveAspectRatio="none" fill="none" aria-hidden="true"><defs><linearGradient id="lines"><stop stop-color="#557dff" stop-opacity="0"/><stop offset=".48" stop-color="#608bff" stop-opacity=".5"/><stop offset=".73" stop-color="#94b7ff"/><stop offset="1" stop-color="#52d5ff"/></linearGradient></defs><g stroke="url(#lines)" stroke-width=".92">${lines}</g></svg>`;
+}
+function badge(group){
+  const label=['72 часа','Месяц','Принять риск','Уточнить'][group];
+  return `<span class="badge g${group}"><i></i>${label}</span>`;
+}
+function chart(counts){
+  let offset=0;
+  const n=counts.filter(x=>x).length;
+  return `<div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="Распределение записей по приоритету">
+    ${counts.map((count,i)=>{
+      const part=count*100/scoped.length, gap=n>1?Math.min(part*.25,.75):0;
+      const arc=part?`<circle cx="100" cy="100" r="87" fill="none" stroke="${colors[i]}" stroke-width="23" transform="rotate(-90 100 100)" pathLength="100" stroke-dasharray="${part-gap} ${100-part+gap}" stroke-dashoffset="${-offset-gap/2}" data-group="${i}"><title>${groups[i]} · ${count}</title></circle>`:'';
+      offset+=part;return arc;
+    }).join('')}</svg>
+    <div><b>${scoped.length}</b>${cnt(scoped.length).split(' ')[1]}</div></div>`;
+}
+function queueView(){
+  const counts=groups.map((_,g)=>scoped.filter(r=>r.group===g).length);
+  const sim=Engine.simulate(scoped,10);
+  const pct=sim.before?Math.round(sim.modern.out/sim.before*100):0;
+  const size=sim.modern.selected.length;
+  $('#body').innerHTML=`<section class="summary">
+   <div class="card distribution">
+    ${chart(counts)}
+    <div class="legend">
+    ${groups.map((label,i)=>`<button data-group="${i}" class="legendrow g${i}" title="Показать в таблице"><i></i><span>${label}</span><b>${counts[i]}</b><span>${num(counts[i]*100/scoped.length)}%</span></button>`).join('')}
+    </div>
+   </div>
+   <div class="prediction">${wave()}
+    <div class="predtitle">${ic('TrendingDown')} ${size===10?'Первые 10 исправлений':'Прогноз на неделю · '+plural(size,'исправление','исправления','исправлений')}</div>
+    ${counts[3]===scoped.length?`<h2 class="space">Нет оценённых записей</h2>
+    <p>Для прогноза нужны данные сканера и паспортов.</p>
+    <button class="btn" data-group="3">Что уточнить ${ic('ArrowRight')}</button>`:`
+    <div class="big">${sim.before} ${ic('MoveRight')} ${sim.modern.after} ${pct?`<small>−${pct}%</small>`:''}</div>
+    <p>Критичные системы с доступом из интернета<br>в группе «72 часа»</p>
+    <button class="btn" data-action="ten">Сравнить за неделю ${ic('ArrowRight')}</button>`}
+   </div>
+  </section>
+  <section class="card listing">
+   <div class="toolbar">
+    <div class="tabs" aria-label="Группа приоритета">
+    ${['Все',...groupShort].map((label,i)=>`<button data-group="${i-1}">${label} <small>${i?counts[i-1]:scoped.length}</small></button>`).join('')}
+    </div>
+    <div class="searchtools"><label class="search">${ic('Search')}<input type="search" id="search" placeholder="Поиск по ID, системе…" aria-label="Поиск" value="${esc(state.q)}"></label>
+    <button id="filters" class="btn square" title="Фильтры" aria-label="Фильтры" data-action="filters">${ic('SlidersHorizontal')}</button></div>
+   </div>
+    <div id="issues" hidden></div>
+    <div id="results"></div>
+  </section>`;
+  $('#search').oninput=e=>{state.q=e.target.value;state.page=1;table();};
+  table();
+}
+function applyFilters(ignoreIssue=false){
+  const q=state.q.trim().toLowerCase();
+  const matches=scoped.filter(r=>{
+    if(state.group!==-1&&r.group!==state.group)return false;
+    if(!ignoreIssue && state.issue && !r.reasons.includes(state.issue))return false;
+    for(const [key,value] of Object.entries(state.filters)){
+      if(key==='system' ? r.key!==value : String(r.flags[key]??null)!==value) return false;
+    }
+    if(/^№\s*\d+$/.test(q))return r.idx+1===Number(q.slice(1).trim());
+    return !q||[...Object.values(r.source),...Object.values(r.passport??{}),r.explanation].join(' ').toLowerCase().includes(q);
+  });
+  const key=state.sort;
+  return matches.sort((a,b)=>{
+    if((a.group===3)!==(b.group===3))return a.group===3?1:-1;
+    return a[key]==null&&b[key]==null?0:a[key]==null?1:b[key]==null?-1:(a[key]-b[key])*state.direction;
+  });
+}
+function pageRows(rows){
+  let pending=false;
+  return rows.map(r=>{
+    let heading='';
+    if(!pending&&r.group===3){
+      pending=true;
+      heading='<tr class="pending"><td colspan="8">Требуют уточнения · вне очереди исправлений</td></tr>';
+    }
+    return heading+rowHtml(r);
+  }).join('');
+}
+function factors(r){
+  if(r.group===3) return `<div class="reason">${esc(r.reasons.join(' · '))}</div>`;
+  return `<div class="factors">${Engine.weights.map(([key,,yes,no],i)=>{
+    const v=r.flags[key], label=v===null?unknown[i]:v?yes:no;
+    return `<span class="f${i} ${v?'yes':''}" aria-label="${label}" title="${label}">${v===null?'?':ic(factorIcons[i])}</span>`;
+  }).join('')}</div>`;
+}
+function rowHtml(r){
+  const s=r.source;
+  return `<tr data-row="${r.idx}">
+    <td class="position">${r.rank??'—'}</td>
+    <td><button class="rowname" aria-label="Подробности ${esc(s.vuln_id||'записи '+(r.idx+1))}">${esc(s.vuln_id||'Запись №'+(r.idx+1))}</button><span class="sub">${esc(s.service||'Сервис не указан')}</span></td>
+    <td><strong>${esc(s.system_id||'Без ID')}</strong><span class="sub">${esc(clientName(r))}</span></td>
+    <td class="numeric">${num(r.score)}</td>
+    <td class="facts">${factors(r)}</td>
+    <td class="numeric"><span class="total">${num(r.total)}</span></td>
+    <td>${badge(r.group)}</td>
+    <td class="openrow">${ic('ChevronRight')}</td></tr>`;
+}
+function sortHeader(key,text){
+  const active=state.sort===key;
+  return `<th aria-sort="${active?(state.direction===1?'ascending':'descending'):'none'}"><button data-sort="${key}">${text} ${ic(!active?'ChevronDown':state.direction>0?'ArrowUp':'ArrowDown')}</button></th>`;
+}
+function reviewPanel(){
+  const box=$('#issues');
+  box.hidden=state.group!==3;
+  if(box.hidden)return;
+  const rows=applyFilters(true), counts=new Map();
+  for(const row of rows)for(const reason of row.reasons)counts.set(reason,(counts.get(reason)??0)+1);
+  if(state.issue&&!counts.has(state.issue))counts.set(state.issue,0);
+  box.hidden=!counts.size;
+  const chip=(reason,n)=>`<button data-issue="${esc(reason)}" aria-pressed="${reason===state.issue}">${esc(reason||'Все причины')} <b>${n}</b></button>`;
+  box.innerHTML=`<div class="issue-list">${chip('',rows.length)}${[...counts].sort((a,b)=>b[1]-a[1]).map(([label,n])=>chip(label,n)).join('')}</div>
+    <p>${rows.some(r=>r.reasons.length>1)?'У одной записи может быть несколько причин. ':''}Откройте запись, чтобы увидеть, что проверить в исходных таблицах.</p>`;
+}
+function table(){
+  reviewPanel();
+  document.querySelectorAll('[data-group]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.group===state.group)));
+  const list=applyFilters(),n=list.length,max=Math.max(1,Math.ceil(n/state.per));
+  state.page=Math.min(state.page,max);
+  const start=(state.page-1)*state.per;
+  const nf=Object.keys(state.filters).length;
+  $('#filters').classList.toggle('active',nf>0);
+  $('#export').disabled=n===0;
+  $('#export').title='Скачать выбранные записи со всех страниц ('+n+')';
+  $('#export').innerHTML=ic('Download')+(state.group===3?'На уточнение в CSV':'Экспорт CSV');
+  let pages='';
+  for(let p=1;p<=max;p++){
+    if(p===1||p===max||Math.abs(p-state.page)<=1||(state.page<4&&p<=4)||(state.page>max-3&&p>=max-3))
+      pages+=`<button data-page="${p}" class="${p===state.page?'on':''}">${p}</button>`;
+    else if(!pages.endsWith('</span>'))pages+='<span>…</span>';
+  }
+  $('#results').innerHTML=`${nf?`<div class="filterstatus"><span>Фильтров: ${nf} · Найдено: ${n}</span><button class="link" data-action="clearExtra">Снять фильтры ${ic('X')}</button></div>`:''}
+   ${n?`<div class="scroll"><table class="main-table"><thead><tr>${sortHeader('rank','№')}<th>Уязвимость</th><th>Система / клиент</th>${sortHeader('score','Сканер')}<th><button data-action="why">Факторы ${ic('CircleHelp')}</button></th>${sortHeader('total','Балл')}<th>Приоритет</th><th></th></tr></thead>
+    <tbody>${pageRows(list.slice(start,start+state.per))}</tbody></table></div>
+    <div class="pagination"><span>${start+1}–${Math.min(start+state.per,n)} из ${n}</span>
+    <div class="pages"><button aria-label="Предыдущая страница" data-page="${state.page-1}" ${state.page===1?'disabled':''}>${ic('ChevronLeft')}</button>${pages}<button aria-label="Следующая страница" data-page="${state.page+1}" ${state.page===max?'disabled':''}>${ic('ChevronRight')}</button></div>
+    <label>На странице <select id="per">${[10,25,50,100].map(p=>opt(p,p,p===state.per)).join('')}</select></label></div>`:
+    `<div class="empty">${ic('Search')}<h3>Записей не найдено</h3><button class="link" data-action="reset">Сбросить фильтры и поиск</button></div>`}`;
+  if($('#per'))$('#per').onchange=e=>{state.per=+e.target.value;state.page=1;table();};
+}
+
+function comparisonView(){
+  const s=simulation;
+  function summary(plan,modern){
+    return `<article class="card panel ${modern?'modern':''}">
+    <h2>${ic(modern?'Layers3':'ListOrdered')} ${modern?'Новая очередь':'По оценке сканера'}</h2>
+    <p>${modern?'Сначала срочные, затем плановые.':'Только критические оценки от 9,0.'}</p>
+    <div class="big">${s.before} ${ic('MoveRight')} ${plan.after}<small>Вышло из группы: ${plan.out}</small></div>
+    <p>Критичные системы в интернете в группе «72 часа»</p>
+    <div class="progress"><div style="width:${s.before?plan.after*100/s.before:0}%"></div></div>
+    <div class="metrics"><span>Взято в работу <b>${plan.selected.length} из ${state.limit}</b></span><span>Из них срочных <b>${plan.fixed}</b></span><span>Осталось срочных <b>${plan.urgentLeft}</b></span></div>
+    </article>`;
+  }
+  function planList(rows){
+    return rows.map((r,i)=>`<button class="planrow" data-row="${r.idx}"><span class="muted">${i+1}</span><div><b>${esc(r.source.vuln_id)}</b><span class="sub">${esc(r.source.system_id)} · ${esc(clientName(r))}</span></div><div>${num(r.score)}<span class="sub">сканер</span></div>${badge(r.group)}${ic('ChevronRight')}</button>`).join('')||'<p>Подходящих записей нет.</p>';
+  }
+  const mon=[...s.monitored];
+  $('#body').innerHTML=`<div class="card capacity"><div><h2>Сколько позиций исправим за неделю?</h2><p>Одна задача — одна уникальная находка. В расчёте ${cnt(scoped.filter(r=>r.group!==3).length)}. Вне расчёта ${cnt(scoped.filter(r=>r.group===3).length)}.</p></div>
+  <div class="limits">${[5,10,20,50].map(n=>`<button data-limit="${n}" aria-pressed="${state.limit===n}">${n}</button>`).join('')}</div></div>
+  ${scoped.every(r=>r.group===3)?'<div class="notice">Нет оценённых записей. Уточните данные, чтобы сравнить планы и оценить число критичных систем.</div>':''}
+  <div class="two">${summary(s.old,false)}${summary(s.modern,true)}</div>
+  <section class="card panel systemresult"><h2>Сколько срочных уязвимостей останется</h2>
+   <p>Считаем только критичные для бизнеса системы с доступом из интернета. Система выходит из группы, когда на ней устранены все срочные позиции.</p>
+   ${mon.length?`<div class="scroll"><table><thead><tr><th>Система</th><th>Клиент</th><th>Сейчас</th><th>По сканеру</th><th>По новой очереди</th></tr></thead><tbody>
+    ${mon.map(([key,r])=>`<tr><td><strong>${esc(r.source.system_id)}</strong><span class="sub">${esc(r.passport.purpose)}</span></td><td>${esc(r.source.client)}</td><td>${r.before}</td>${[s.old,s.modern].map(plan=>`<td>${plan.remaining.get(key)||'<span class="cleared">0 · Вышла из группы</span>'}</td>`).join('')}</tr>`).join('')}
+   </tbody></table></div>`:'<p class="notice">В группе «72 часа» нет таких систем.</p>'}
+  </section>
+  <div class="two"><section class="card panel"><h2>План по сканеру</h2>${planList(s.old.selected)}</section><section class="card panel"><h2>План по новой очереди</h2>${planList(s.modern.selected)}</section></div>
+  <p class="muted">Это модель одной недели. Исходные данные не изменяются. Учитывается выбранный клиент. Поиск и фильтры таблицы на расчёт не влияют. Если подходящих позиций меньше лимита, оставшиеся места свободны.</p>`;
+}
+function factorKey(){
+  return Engine.weights.map(([key,w,yes],i)=>`<div class="keyrow"><span class="factors"><span class="yes f${i}">${ic(factorIcons[i])}</span></span><span>${yes}</span><b>+${w}</b></div>`).join('');
+}
+function rulesView(){
+  const unique=new Map();
+  for(const row of scoped){
+    if(row.group===3)continue;
+    if(!unique.has(row.score))unique.set(row.score,new Map());
+    unique.get(row.score).set(row.group,row);
+  }
+  const examples=unique.get(6.8)?.size>=2?unique.get(6.8):[...unique.values()].sort((a,b)=>b.size-a.size)[0];
+  const explainExample=r=>`<button class="example" data-row="${r.idx}"><div><b>${esc(r.source.system_id)}</b><span class="sub">${esc(r.source.vuln_id)} · ${esc(clientName(r))}</span></div><div class="math">${num(r.score)} ${Engine.weights.filter(([k])=>r.flags[k]).map(([,w])=>'+ '+w).join(' ')} = <b>${num(r.total)}</b><span class="sub">${Engine.weights.filter(([k])=>r.flags[k]).map(([,,yes])=>yes).join(' · ')||'Нет подтверждённых повышающих факторов'}</span></div>${badge(r.group)} ${ic('ChevronRight')}</button>`;
+  $('#body').innerHTML=`<article class="card panel intro"><h2>Как устроена очередь</h2>
+  <p>Берём оценку сканера от 0 до 10. Увеличиваем её за подтверждённые факторы риска, чтобы учитывать доступность сервиса и последствия для клиента. Максимум — 18 баллов. Веса и пороги выбраны для учебного кейса.</p></article>
+  <div class="two"><section class="card panel"><h2>Что добавляет баллы</h2>${factorKey()}
+  <p>Доступ извне увеличивает число потенциальных точек входа. Учитываем также последствия простоя, известный способ эксплуатации и риск раскрытия данных. Серый значок означает «нет», вопросительный знак — публикация неизвестна и баллов не добавляет.</p></section>
+  <section class="card panel"><h2>Куда попадает запись</h2>
+  ${['От 13 баллов · устранить в течение 72 часов','От 7 до 13, не включая 13 · устранить за месяц','Менее 7 · зафиксировать и принять риск','Не хватает данных · исключить из оценки'].map((m,i)=>`<div class="threshold">${badge(i)} <span>${m}</span></div>`).join('')}
+  <p>Сначала идёт больший итоговый балл, при равенстве — более высокая оценка сканера. Затем сохраняется порядок выгрузки.</p></section></div>
+  ${examples?.size>1?`<section class="card panel"><h2>Одна оценка сканера, разные решения</h2><p>У этих записей оценка ${num([...examples.values()][0].score)}. Откройте строку для разбора.</p>${[...examples.values()].map(explainExample).join('')}</section>`:''}
+  <section class="card panel copy"><h2>Какие данные нужны</h2>
+  <p>Связываем записи сканера с паспортами по точной паре «клиент + ID системы». Готовые приоритеты, как и другие лишние столбцы, игнорируем. Для расчёта нужны клиент, ID системы и уязвимости, сервис, оценка с точностью до десятых, паспорт с известными признаками доступа из интернета, критичности и наличия персональных данных.</p>
+  <p>Если хотя бы одного из этих сведений нет, позиция видна только как требующая уточнения и не попадает в недельные планы. Описание, назначение системы и последствия простоя выводятся при наличии. Для сравнения прежний порядок берёт оценённые записи с оценкой сканера от 9,0 по убыванию, новый — группы «72 часа» и «Месяц» по итоговому баллу.</p>
+  <p>Совпадение клиента, системы, уязвимости и сервиса проверяем на повтор. Если оценка и признак публикации совпадают, в очередь входит первая запись. При расхождении этих сведений все спорные записи требуют уточнения.</p>
+  <button class="link" data-action="import">${ic('Download')} Скачать примеры CSV</button></section>`;
+}
+function openModal(title,content,wide=false){
+  modal.className=wide?'wide':'';
+  modal.innerHTML=`<div class="dialogtop"><h2 id="modal-title">${esc(title)}</h2><button class="bare" aria-label="Закрыть" data-action="close">${ic('X')}</button></div><div class="dialogbody">${content}</div>`;
+  if(!modal.open)modal.showModal();
+  modal.scrollTop=0;
+}
+function reviewHint(r){
+  if(r.group!==3)return '';
+  const s=r.source;
+  const fields=['client','system_id','vuln_id','service'].filter(k=>!s[k]);
+  if(r.score===null)fields.push('score');
+  const hints=[];
+  if(fields.length)hints.push('В выгрузке сканера проверьте '+fields.join(', ')+'.');
+  if(r.related)hints.push('Сравните оценку и признак публикации с записью № '+r.related+' в выгрузке сканера.');
+  if(!r.passport&&s.client&&s.system_id)hints.push('Сверьте client и system_id с паспортами. Если паспорта нет, запросите его.');
+  if(r.passport){
+    const missing=['internet','critical','personal_data'].filter(k=>r.flags[k]==null);
+    if(missing.length)hints.push('В паспорте системы уточните '+missing.join(', ')+'.');
+  }
+  return hints.join(' ');
+}
+function detail(idx){
+  const r=scoped.find(a=>a.idx===idx),s=r.source,p=r.passport;
+  const facts=Engine.weights.map(([key,w,yes,no],i)=>{
+    const flag=r.flags[key];
+    return `<div class="keyrow"><span class="factors"><span class="f${i} ${flag?'yes':''}">${ic(factorIcons[i])}</span></span><span>${flag==null?unknown[i]:flag?yes:no}</span><b>${r.group===3||flag==null?'—':flag?'+'+w:'0'}</b></div>`;
+  }).join('');
+  const recommendation=['Устранить в течение 72 часов','Устранить в течение месяца','Зафиксировать и принять риск','Уточнить данные до оценки'][r.group];
+  openModal(s.vuln_id||'Запись №'+(idx+1),`<div class="decision">${badge(r.group)}<b>${recommendation}</b></div>
+    ${s.description?`<p>${esc(s.description)}</p>`:''}
+    <dl>${[['Клиент',s.client],['Система',s.system_id],['Назначение',p?.purpose],['Сервис',s.service],['При простое',p?.downtime]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v||'Нет данных')}</dd>`).join('')}</dl>
+    ${r.reasons.length?`<div class="notice"><b>Запись сканера № ${idx+1}</b><p>${esc(r.reasons.join('. '))}. ${esc(reviewHint(r))}</p>${r.score===null&&s.score?`<p>Исходная оценка «${esc(s.score)}». Допустимы числа от 0 до 10 с точностью до десятых.</p>`:''}</div>`:''}
+    <h3>${r.group===3?'Известные сведения':'Обоснование приоритета'}</h3>
+    <div class="keyrow"><span>Оценка сканера</span><b>${num(r.score)}</b></div>${facts}
+    ${r.total!==null?`<div class="decision finalscore"><b>Итог из 18 баллов</b><strong>${num(r.total)}</strong></div><p>${['13 баллов и выше','От 7 до 13 баллов, не включая 13','Менее 7 баллов'][r.group]} · место в очереди: ${r.rank}</p>`:''}
+    <button class="link space" data-view="rules">Правила оценки ${ic('ArrowRight')}</button>`);
+}
+function filterDialog(){
+  const sys=new Map(scoped.map(r=>[r.key,[r.source.system_id||'Без ID',clientName(r)].join(' · ')]));
+  openModal('Фильтры очереди',`<form id="filterform"><label>Система<select name="system">${opt('','Все системы')}${[...sys].sort((a,b)=>a[1].localeCompare(b[1],'ru')).map(([key,title])=>opt(key,title,state.filters.system===key)).join('')}</select></label>
+    ${Engine.weights.map(([key,,yes])=>`<label>${yes}<select name="${key}">${[['','Все'],['true','Да'],['false','Нет'],['null','Нет данных']].map(([value,label])=>opt(value,label,state.filters[key]===value)).join('')}</select></label>`).join('')}
+    <div class="dialogbtn"><button class="btn" type="button" data-action="clearExtra">Сбросить</button><button class="btn blue">Применить</button></div></form>`);
+  $('#filterform').onsubmit=e=>{
+    e.preventDefault(); state.filters=Object.fromEntries([...new FormData(e.target)].filter(([,v])=>v)); state.page=1;modal.close();table();
+  };
+}
+
+function importDialog(){
+  openModal('Загрузить данные',`<p>Выберите две таблицы. Файлы обрабатываются в браузере и действуют до обновления страницы.</p>
+   <form id="importform">
+   <label>1. Выгрузка сканера<input type="file" id="scan-file" accept=".csv,text/csv" required></label>
+   <button class="link" type="button" data-action="scan">${ic('Download')} Пример выгрузки · 360 записей</button>
+   <label>2. Паспорта систем<input type="file" id="sys-file" accept=".csv,text/csv" required></label>
+   <label class="without"><input type="checkbox" id="no-passports">Нет паспортов. Отправить все записи на уточнение</label>
+   <button class="link" type="button" data-action="systems">${ic('Download')} Пример паспортов · 18 систем</button>
+   <details><summary>Формат файлов и названия столбцов</summary>
+   <p>CSV в UTF-8 или Windows-1251, с заголовками как в примерах. Разделитель — точка с запятой, запятая или табуляция.</p>
+   <b>Сканер</b><code>${Engine.scanFields.join(';')}</code>
+   <b>Паспорта</b><code>${Engine.sysFields.join(';')}</code>
+   <p>Оценка score от 0 до 10. Для published, internet, personal_data и critical используйте да / нет, 1 / 0 или true / false. Неизвестные значения оставьте пустыми. Поле published необязательно. Ключ — client и system_id. В паспортах он должен быть уникальным. Итоговый приоритет вычисляется заново.</p></details>
+   <div id="importError" role="alert" hidden></div>
+   <div class="dialogbtn"><button class="btn" type="button" data-action="demo">${ic('RotateCcw')} Учебный набор</button><button type="submit" class="btn blue">Построить очередь</button></div>
+   </form>`,true);
+  $('#no-passports').onchange=e=>{
+    $('#sys-file').disabled=e.target.checked;
+    $('#sys-file').required=!e.target.checked;
+    $('#importError').hidden=true;
+  };
+  $('#importform').onsubmit=async e=>{
+    e.preventDefault();
+    const form=e.target,submit=form.querySelector('button[type=submit]'),err=$('#importError');
+    const read=async(selector,kind)=>{
+      const file=$(selector).files[0];
+      if(file.size>8*1024*1024)throw new Error('Для учебного приложения выберите CSV до 8 МБ.');
+      const bytes=await file.arrayBuffer();
+      let text;
+      try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+      catch{text=new TextDecoder('windows-1251').decode(bytes);}
+      return Engine.parseCSV(text,kind);
+    };
+    try{
+      submit.disabled=true;
+      const [scan,systems]=await Promise.all([read('#scan-file','scan'),$('#no-passports').checked?[]:read('#sys-file','systems')]);
+      if(!form.isConnected||!modal.open)return;
+      load({scan,systems},'Свои данные');
+      modal.close();window.scrollTo(0,0);
+      toast('Загружено: '+cnt(scan.length)+'. Уточнить: '+ranked.filter(r=>r.group===3).length+'.');
+    }catch(error){err.textContent=error.message;err.hidden=false;}
+    finally{submit.disabled=false;}
+  };
+}
+function exportCSV(){
+  const comparison=state.view==='compare';
+  const base=(r)=>({
+    'Место':r.rank??'','Клиент':r.source.client,'Система':r.source.system_id,'Уязвимость':r.source.vuln_id,
+    'Сервис':r.source.service,'Сканер':r.score===null?'':num(r.score),'Итог':r.total===null?'':num(r.total),
+    'Приоритет':groups[r.group],'Обоснование':r.explanation,'Описание':r.source.description,
+    'Назначение':r.passport?.purpose,'Последствия простоя':r.passport?.downtime,
+    'Интернет':r.passport?.internet,'Критичная система':r.passport?.critical,'Персональные данные':r.passport?.personal_data,
+    'Способ опубликован':r.source.published,'№ записи сканера':r.idx+1,
+    'Исходная оценка':r.source.score,'Где проверить':reviewHint(r)
+  });
+  const result=comparison?[simulation.old,simulation.modern].flatMap((plan,i)=>plan.selected.map((r,j)=>({
+    'План':i?'Новая очередь':'По сканеру','Шаг':j+1,...base(r),
+    'Критичных интернет-систем до':simulation.before,'Критичных интернет-систем после':plan.after,
+    'Остаток срочных на критичной интернет-системе':plan.remaining.get(r.key)??''
+  }))):applyFilters().map(base);
+  if(!result.length){toast('Нет записей для экспорта');return;}
+  download(comparison?'Планы_на_неделю.csv':state.group===3?'На_уточнение.csv':'Очередь.csv',Engine.csv(result,Object.keys(result[0])));
+}
+function navigate(view){
+  if(modal.open)modal.close();
+  state.view=view;render();window.scrollTo(0,0);
+}
+function scrollTable(){
+  const box=$('.listing');
+  if(box.getBoundingClientRect().top<0)box.scrollIntoView({block:'start'});
+}
+$('#client').onchange=e=>{state.client=e.target.value;resetFilters();render();};
+modal.addEventListener('click',e=>{
+  if(e.target!==modal)return;
+  const box=modal.getBoundingClientRect();
+  if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)modal.close();
+});
+document.addEventListener('click',e=>{
+  const target=e.target.closest('button,[data-row],[data-group]');
+  if(!target||target.disabled)return;
+  const d=target.dataset;
+  if(d.issue!==undefined){
+    state.issue=d.issue;state.page=1;table();return;
+  }
+  if(d.view){navigate(d.view);return;}
+  if(d.group!==undefined){
+    state.group=+d.group;state.page=1;state.issue='';table();
+    if(target.closest('.distribution') && window.innerWidth<760)$('.listing').scrollIntoView();
+    return;
+  }
+  if(d.sort){
+    state.direction=d.sort===state.sort?-state.direction:d.sort==='rank'?1:-1;
+    state.sort=d.sort;state.page=1;table();return;
+  }
+  if(d.page){state.page=+d.page;table();scrollTable();return;}
+  if(d.limit){state.limit=+d.limit;render();return;}
+  const row=target.closest('[data-row]');
+  if(row){detail(+row.dataset.row);return;}
+  switch(d.action){
+    case 'export': exportCSV();break;
+    case 'import': importDialog();break;
+    case 'close': modal.close();break;
+    case 'ten': state.limit=10;navigate('compare');break;
+    case 'reset': resetFilters();render();break;
+    case 'filters': filterDialog();break;
+    case 'clearExtra': modal.close();state.filters={};state.issue='';state.page=1;table();break;
+    case 'why': openModal('Факторы приоритета',factorKey()+'<p>Цветной значок обозначает подтверждённый фактор, серый — его отсутствие. Знак вопроса указывает на отсутствие сведений. Откройте запись для подробного расчёта.</p><button class="link space" data-view="rules">Все правила '+ic('ArrowRight')+'</button>');break;
+    case 'demo': load(makeDemo(),'Учебные данные');modal.close();window.scrollTo(0,0);toast('Учебный набор восстановлен');break;
+    case 'scan': download('Сканер.csv',Engine.csv(makeDemo().scan,Engine.scanFields));break;
+    case 'systems': download('Паспорта.csv',Engine.csv(makeDemo().systems,Engine.sysFields));break;
+  }
+});
+load(makeDemo(),'Учебные данные');
+
+</script>
+<!--
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+—-
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+</body>
+</html>
