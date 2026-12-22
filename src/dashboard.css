@@ -97,6 +97,31 @@ h2,h3{font-weight:650}
 /* Диаграмма и приоритеты */
 .distribution{padding:18px clamp(21px,2vw,32px);gap:clamp(22px,2.8vw,40px)}
 .legend{display:grid;min-width:0;gap:3px}
+.legend .legendrow>span:first-of-type{white-space:normal;line-height:1.12}
+.legend .legendrow b,.legend .legendrow>span:last-child{flex-shrink:0}
+.badge.g2{white-space:normal;overflow-wrap:normal;line-height:1.15;text-align:center}
+.main-table .badge.g2{min-width:min-content;box-sizing:border-box;border-radius:12px}
+.main-table th:nth-child(7){width:17%}
+.rule-cards .threshold .badge.g2{max-width:176px;text-align:left}
+.example .badge.g2{max-width:155px}
+.tabs button.g2{white-space:normal;line-height:1.13}
+@media(max-width:1120px){
+  .toolbar .tabs button.g2{max-width:174px}
+}
+@media(min-width:571px) and (max-width:610px){
+  .toolbar .tabs button{padding-inline:4px}
+  .toolbar .tabs button.g2{max-width:154px}
+}
+@media(max-width:570px){
+  .toolbar .tabs button.g2{max-width:134px}
+}
+@media(max-width:405px){
+  .toolbar .tabs button.g2{max-width:119px}
+  .main-table td:nth-child(7) .badge.g2{max-width:120px}
+}
+@media(max-width:359px){
+  .toolbar .tabs button.g2{max-width:106px}
+}
 .legendrow{
   height:51px;gap:11px;padding:0 12px;font-weight:530;font-size:16px;
   border:0;border-radius:11px;letter-spacing:-.15px
@@ -139,6 +164,9 @@ h2,h3{font-weight:650}
 .factors .yes.f1{background:#7544d8}
 .factors .yes.f2{background:#d54a20}
 .factors .yes.f3{background:#008492}
+.pair-bonus .factors .yes{background:#405478;color:#fff}
+.pair-bonus .sub{display:block;line-height:1.3;white-space:normal}
+.pair-bonus b{flex-shrink:0}
 .factors .yes:is(.f0,.f1,.f2,.f3){color:#fff;box-shadow:inset 0 -1px 0 #1023431a}
 .factors .yes .icon,.main-table .factors .yes .icon{stroke-width:2.15}
 

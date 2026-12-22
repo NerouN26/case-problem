@@ -11,16 +11,64 @@ test('Набор и приоритеты',()=>{
   assert.equal(demo.systems.length,18);
   assert.equal(new Set(ranked.map(r=>r.key)).size,19);
   assert.equal(new Set(ranked.map(r=>r.source.vuln_id)).size,360);
-  assert.deepEqual(E.labels.map((_,g)=>ranked.filter(r=>r.group===g).length),[55,154,124,27]);
+  assert.deepEqual(E.labels.map((_,g)=>ranked.filter(r=>r.group===g).length),[106,128,99,27]);
+  assert.equal(ranked.filter(r=>r.pairBonus===2).length,49);
   assert.ok(ranked.every(r=>r.explanation.length));
   assert.deepEqual([...new Set(ranked.filter(r=>r.score===6.8&&r.group<3).map(r=>r.group))],[0,1,2]);
 });
+test('Все 16 сочетаний факторов, их названия и оценка в очереди',()=>{
+  const factors=[
+    ['critical',3,'Критично для продаж'],
+    ['internet',2,'Доступно из интернета'],
+    ['personal_data',4,'Есть персональные данные'],
+    ['published',2,'Способ эксплуатации опубликован']
+  ];
+  assert.equal(E.labels[2],'Зафиксированный риск');
+  for(let mask=0;mask<16;mask++){
+    const sys={},scanData={score:'6,8'};
+    let bonus=0;
+    for(const [i,[key,w]] of factors.entries()){
+      const enabled=Boolean(mask & (1<<i));
+      (key==='published'?scanData:sys)[key]=enabled?'да':'нет';
+      if(enabled)bonus+=w;
+    }
+    const r=single(scanData,sys);
+    const extra=sys.internet==='да' && scanData.published==='да' ? 2 : 0;
+    bonus+=extra;
+    assert.equal(r.pairBonus,extra);
+    assert.equal(r.total,6.8+bonus);
+    assert.equal(r.group,bonus>=7?0:bonus?1:2);
+    for(const [i,[,,name]] of factors.entries())
+      if(mask & (1<<i)) assert.ok(r.explanation.includes(name),name);
+  }
+  assert.equal(E.maxBonus,13);
+  assert.equal(E.maxTotal,23);
+});
+test('Надбавка за сочетание срабатывает один раз и может изменить срок',()=>{
+  const web={internet:'да'};
+  const pair=single({score:'7',published:'да'},web);
+  assert.deepEqual([pair.pairBonus,pair.total,pair.group],[2,13,0]);
+  assert.match(pair.explanation,/За сочетание.*\+2/);
+  assert.equal(single({score:'6,9',published:'1'},web).total,12.9);
+  assert.equal(single({score:'1',published:'yes'},web).group,1);
+  assert.equal(single({score:'0,9',published:'TRUE'},web).group,2);
+  for(const published of ['нет','',undefined,'?']){
+    const r=single({published},web);
+    assert.deepEqual([r.pairBonus,r.total],[0,9]);
+    assert.doesNotMatch(r.explanation,/За сочетание/);
+  }
+  assert.equal(single({published:'да'}).total,9);
+  const incomplete=single({published:'да'},{internet:''});
+  assert.deepEqual([incomplete.pairBonus,incomplete.total,incomplete.group],[null,null,3]);
+  const cvss=single({score:'',vuln_id:'CVE-2024-40591',published:'да'},web);
+  assert.deepEqual([cvss.fromCVSS,cvss.pairBonus,cvss.total],[true,2,14.8]);
+});
 test('Пороги, десятичная запятая и точность',()=>{
   const flags={internet:'1',critical:'TRUE',personal_data:'да'};
-  for(const [score,p,group] of [['0',{},2],['6,9',{},2],['7.0',{},1],['6.9',flags,1],['7.0',flags,0],['10',flags,0],['10.1',{},3],['-1',{},3],['1.23',{},3],['',{},3],['пять',{},3]]){
+  for(const [score,p,group] of [['0',{},2],['6,9',{},2],['7.0',{},1],['3.9',flags,1],['4.0',flags,0],['10',flags,0],['10.1',{},3],['-1',{},3],['1.23',{},3],['',{},3],['пять',{},3]]){
     assert.equal(single({score},p).group,group);
   }
-  assert.equal(single({score:'10',published:'yes'},flags).total,18);
+  assert.equal(single({score:'10',published:'yes'},flags).total,23);
 });
 test('Данные не подставляются, необязательный признак не трактуется как «нет»',()=>{
   for(const key of ['internet','critical','personal_data']){
@@ -61,8 +109,10 @@ test('Неделя рассчитана повторным независимы�
     }
   }
   const s=E.simulate(ranked);
-  assert.deepEqual([s.before,s.old.after,s.modern.after,s.old.fixed,s.modern.fixed],[6,6,3,1,10]);
-  assert.deepEqual([...s.monitored].filter(([key])=>s.modern.remaining.get(key)===0).map(([,v])=>v.source.system_id),['KASSA-01','BOOK-01','PAY-01']);
+  assert.deepEqual([s.before,s.old.after,s.modern.after,s.old.fixed,s.modern.fixed],[6,6,6,1,10]);
+  assert.deepEqual([s.old.urgentLeft,s.modern.urgentLeft,s.modern.out],[105,96,0]);
+  assert.deepEqual(ranked.slice(0,3).map(r=>r.total),[22.8,22.6,22.5]);
+  assert.ok([...s.monitored.keys()].every(key=>s.modern.remaining.get(key)>0));
 });
 test('Обмен CSV, BOM, переносы, кавычки и формулы',()=>{
   assert.deepEqual(E.parseCSV(E.csv(demo.scan,E.scanFields),'scan'),demo.scan);

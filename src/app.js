@@ -8,10 +8,10 @@ const systemsCount=n=>plural(n,'система','системы','систем')
 const clientName=r=>r.source.client||'Без клиента';
 const groups=Engine.labels;
 const counter=(key,value)=>`<span class="counter" data-counter="${key}">${value}</span>`;
-const groupShort=['72 часа','Месяц','Принять риск','Уточнить'];
+const groupShort=['72 часа','Месяц',groups[2],'Уточнить'];
 let summaryExpanded=false;
 const factorIcons=['Globe','BriefcaseBusiness','FileCode2','UsersRound'];
-const unknown=['Доступ из интернета неизвестен','Критичность для бизнеса неизвестна','Нет сведений о публикации','Нет сведений о персональных данных'];
+const unknown=['Доступ из интернета неизвестен','Критичность для продаж неизвестна','Нет сведений о публикации','Нет сведений о персональных данных'];
 const state={view:'queue',client:'*',group:-1,page:1,per:10,q:'',limit:10,filters:{},issue:'',sort:'rank',direction:1};
 const titles={queue:'Очередь устранения',compare:'Сравнение за неделю',rules:'Правила приоритета'};
 const modal=$('#modal');
@@ -97,7 +97,7 @@ function wave(){
   return `<svg class="wave" viewBox="0 0 600 240" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="lines"><stop/><stop offset=".48"/><stop offset=".73"/><stop offset="1"/></linearGradient></defs><g>${lines}</g></svg>`;
 }
 function badge(group,r){
-  const label=['72 часа','Месяц','Принять риск','Уточнить'][group];
+  const label=groupShort[group];
   return `<span class="badge g${group}"${r?` data-depth="${rowDepth(r)}"`:''}><i></i>${label}</span>`;
 }
 function chart(counts){
@@ -140,7 +140,7 @@ function queueView(){
     <p>Все записи требуют уточнения.</p>
     <button class="btn" data-group="3">К записям ${ic('ArrowRight')}</button>`:`
     <div class="big">${counter('before',sim.before)} ${ic('MoveRight')} ${counter('after',sim.modern.after)} ${pct?`<small>−${counter('percent',pct)}%</small>`:''}</div>
-    <p>Критичные системы с доступом из интернета<br> и срочными уязвимостями</p>
+    <p>Критичные для продаж системы в интернете<br> со срочными уязвимостями</p>
     <button class="btn" data-action="ten"><span>Сравнить<span class="long-label"> за неделю</span></span> ${ic('ArrowRight')}</button>`}
    </div>
   </section>
@@ -201,13 +201,15 @@ function factors(r){
   if(r.group===3) return `<div class="reason">${esc(r.reasons.join(' · '))}</div>`;
   return `<div class="factors">${Engine.weights.map(([key,,yes,no],i)=>{
     const v=r.flags[key], label=v===null?unknown[i]:v?yes:no;
-    return `<span class="f${i} ${v?'yes':''}" role="img" aria-label="${label}" data-hint="${label}">${v===null?'?':ic(factorIcons[i])}</span>`;
+    const hint=r.pairBonus && (key==='internet'||key==='published')
+      ? label+' · +'+r.pairBonus+' за сочетание двух факторов' : label;
+    return `<span class="f${i} ${v?'yes':''}" role="img" aria-label="${hint}" data-hint="${hint}">${v===null?'?':ic(factorIcons[i])}</span>`;
   }).join('')}</div>`;
 }
 // Фиксированная шкала внутри каждого диапазона, независимая от фильтров и страницы.
 function rowDepth(r){
   if(r.group===3)return 0;
-  const [min,max]=[[13,18],[7,12.9],[0,6.9]][r.group];
+  const [min,max]=[[13,Engine.maxTotal],[7,12.9],[0,6.9]][r.group];
   return Math.round(100*(r.total-min)/(max-min));
 }
 // Цвет шкалы зависит только от итогового балла. Меняется и насыщенность заливки строки.
@@ -276,7 +278,7 @@ function reviewPanel(){
   const chip=(reason,n)=>`<button data-issue="${esc(reason)}" aria-pressed="${reason===state.issue}">${esc(reason||'Все причины')} <b>${n}</b></button>`;
   box.innerHTML=`<div class="issue-list">${chip('',rows.length)}${[...counts].sort((a,b)=>b[1]-a[1]).map(([label,n])=>chip(label,n)).join('')}</div>`;
 }
-const filterNames={system:'Система',internet:'Интернет',critical:'Критичность',published:'Публикация',personal_data:'Персональные данные'};
+const filterNames={system:'Система',...Object.fromEntries(Engine.weights.map(([key,,label])=>[key,label]))};
 function filterSummary(n){
   const chips=Object.entries(state.filters).map(([key,value])=>{
     const system=key==='system' ? scoped.find(r=>r.key===value) : null;

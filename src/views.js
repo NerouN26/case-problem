@@ -9,7 +9,7 @@ function comparisonView(){
       <div class="big">${metric('before',s.before)} ${ic('MoveRight')} ${metric('after',plan.after)}
         <small>Вышли из группы · ${metric('out',plan.out)}</small>
       </div>
-      <p>Критичные системы в интернете со срочными задачами</p>
+      <p>Критичные для продаж системы в интернете со срочными задачами</p>
       <div class="progress" aria-hidden="true"><div class="barfill" data-bar="${modern?'new':'old'}" data-fraction="${plan.after/(s.before||1)}"></div></div>
       <div class="metrics"><span>В плане<b>${metric('count',plan.selected.length)} из ${state.limit}</b></span><span>Из них срочных<b>${metric('fixed',plan.fixed)}</b></span><span>Срочных останется<b>${metric('left',plan.urgentLeft)}</b></span></div>
     </article>`;
@@ -50,14 +50,18 @@ function comparisonView(){
   <div class="two compare-cards">${summary(s.old,false)}${summary(s.modern,true)}</div>
   <section class="card systemresult">
     <div class="result-head"><h2>Остаток срочных задач по системам</h2>
-    <span>${ic('Globe')} Критичные системы с доступом из интернета</span></div>
+    <span>${ic('Globe')} Критичные для продаж системы с доступом из интернета</span></div>
     ${s.monitored.size?`<div class="system-grid">${[...s.monitored].map(system).join('')}</div>`:
       '<p class="plan-empty">В группе «72 часа» нет таких систем.</p>'}
   </section>
   <div class="two plans">${list(s.old,false)}${list(s.modern,true)}</div>`;
 }
+function pairBonusRow(points){
+  return `<div class="keyrow pair-bonus"><span class="factors"><span class="yes">${ic('Layers3')}</span></span>
+    <span>За сочетание факторов<span class="sub">${Engine.pairRule.label}</span></span><b>+${points}</b></div>`;
+}
 function factorKey(){
-  return Engine.weights.map(([key,w,yes],i)=>`<div class="keyrow"><span class="factors"><span class="yes f${i}">${ic(factorIcons[i])}</span></span><span>${yes}</span><b>+${w}</b></div>`).join('');
+  return Engine.weights.map(([key,w,yes],i)=>`<div class="keyrow"><span class="factors"><span class="yes f${i}">${ic(factorIcons[i])}</span></span><span>${yes}</span><b>+${w}</b></div>`).join('')+pairBonusRow(Engine.pairRule.points);
 }
 function rulesView(){
   const unique=new Map();
@@ -67,20 +71,24 @@ function rulesView(){
     unique.get(row.score).set(row.group,row);
   }
   const examples=unique.get(6.8)?.size>=2?unique.get(6.8):[...unique.values()].sort((a,b)=>b.size-a.size)[0];
-  const explainExample=r=>`<button class="example" data-row="${r.idx}">
+  const explainExample=r=>{
+    const terms=Engine.weights.filter(([key])=>r.flags[key]).map(([,points,label])=>({points,label}));
+    if(r.pairBonus)terms.push({points:r.pairBonus,label:'Надбавка за сочетание факторов'});
+    return `<button class="example" data-row="${r.idx}">
     <span><b>${esc(r.source.system_id)}</b><span class="sub">${esc(r.source.vuln_id)} · ${esc(clientName(r))}</span></span>
-    <span class="math">${num(r.score)} ${Engine.weights.filter(([k])=>r.flags[k]).map(([,w])=>'+ '+w).join(' ')} = <b>${num(r.total)}</b>
-      <span class="sub">${Engine.weights.filter(([k])=>r.flags[k]).map(([,,yes])=>yes).join(' · ')||'Без надбавок'}</span>
+    <span class="math">${num(r.score)} ${terms.map(t=>'+ '+t.points).join(' ')} = <b>${num(r.total)}</b>
+      <span class="sub">${terms.map(t=>t.label).join(' · ')||'Без надбавок'}</span>
     </span>${badge(r.group,r)} ${ic('ChevronRight')}</button>`;
+  };
   $('#body').innerHTML=`<article class="card formula" aria-label="Формула приоритета">
     <div><span>Базовая оценка</span><strong>0–10</strong></div><b>+</b>
-    <div><span>Факторы риска</span><strong>0–8</strong></div><b>=</b>
-    <div><span>Итоговый балл</span><strong>0–18</strong></div>
+    <div><span>Факторы риска</span><strong>0–${Engine.maxBonus}</strong></div><b>=</b>
+    <div><span>Итоговый балл</span><strong>0–${Engine.maxTotal}</strong></div>
   </article>
   <div class="two rule-cards">
     <section class="card panel"><h2>Факторы риска</h2>${factorKey()}</section>
     <section class="card panel"><h2>Сроки и решения</h2>
-      ${['13–18 баллов','7–12,9 балла','Менее 7 баллов','Не хватает данных'].map((m,i)=>`<div class="threshold">${badge(i)} <span>${m}</span></div>`).join('')}
+      ${[`13–${Engine.maxTotal} балла`,'7–12,9 балла','Менее 7 баллов','Не хватает данных'].map((m,i)=>`<div class="threshold">${badge(i)} <span>${m}</span></div>`).join('')}
     </section>
   </div>
   ${examples?.size>1?`<section class="card panel examples"><h2>Оценка сканера ${num([...examples.values()][0].score)} · разные приоритеты</h2>
@@ -88,8 +96,9 @@ function rulesView(){
   <details class="card rule-notes"><summary>Порядок расчёта и требования к данным</summary>
     <dl><dt>Очередь</dt><dd>Сначала больший итоговый балл, при равенстве — оценка сканера, затем порядок строк в CSV.</dd>
     <dt>Связь файлов</dt><dd>Клиент и ID системы. Приоритет из файла игнорируется.</dd>
+    <dt>Сочетание факторов</dt><dd>Если система доступна из интернета и способ эксплуатации этой уязвимости опубликован, к баллам за оба признака один раз добавляем ещё ${Engine.pairRule.points} балла.</dd>
     <dt>БДУ и CVSS</dt><dd>Справочник содержит ${Bdu.entries.length} пар BDU и CVE. Для совпадения нужен точный код. Балл CVSS характеризует уязвимость, итог учитывает и систему. Для расчёта берём score, а при пустом поле — CVSS с указанной версией. Две оценки не складываются.</dd>
-    <dt>Для оценки</dt><dd>ID уязвимости, сервис, оценка и паспорт с тремя признаками — доступ из интернета, критичность и персональные данные. Неизвестная публикация даёт 0 баллов.</dd>
+    <dt>Для оценки</dt><dd>ID уязвимости, сервис, оценка и паспорт с тремя признаками — доступ из интернета, критичность для продаж и персональные данные. Неизвестная публикация даёт 0 баллов.</dd>
     <dt>Повторы</dt><dd>Для одной системы, уязвимости и сервиса учитывается первая совпавшая запись. Разные оценки или сведения о публикации требуют уточнения.</dd>
     <dt>Планы</dt><dd>Сканер берёт оценки от 9,0. Новая очередь берёт срочные задачи, затем плановые. На оба плана влияет выбранный клиент. Поиск и фильтры таблицы действуют только в очереди.</dd>
     <dt>Системы</dt><dd>Система выходит из группы «72 часа», когда в плане учтены все её срочные задачи.</dd></dl>
@@ -146,7 +155,7 @@ function detail(idx){
     const flag=r.flags[key];
     return `<div class="keyrow"><span class="factors"><span class="f${i} ${flag?'yes':''}">${ic(factorIcons[i])}</span></span><span>${flag==null?unknown[i]:flag?yes:no}</span><b>${r.group===3||flag==null?'—':flag?'+'+w:'0'}</b></div>`;
   }).join('');
-  const recommendation=['Устранить в течение 72 часов','Устранить в течение месяца','Зафиксировать и принять риск','Уточнить данные до оценки'][r.group];
+  const recommendation=['Устранить в течение 72 часов','Устранить в течение месяца',groups[2],'Уточнить данные до оценки'][r.group];
   openModal(s.vuln_id||'Запись №'+(idx+1),`<div class="decision verdict g${r.group}">
     ${ic(['Clock3','CalendarDays','ShieldCheck','CircleHelp'][r.group])}
     <div><b>${recommendation}</b>${s.description?`<p>${esc(s.description)}</p>`:''}</div></div>
@@ -155,7 +164,8 @@ function detail(idx){
     ${r.reasons.length?`<div class="notice"><b>Запись сканера № ${idx+1}</b><p>${esc(r.reasons.join('. '))}. ${esc(reviewHint(r))}</p>${r.score===null&&s.score?`<p>Исходная оценка «${esc(s.score)}». Допустимы числа от 0 до 10 с точностью до десятых.</p>`:''}</div>`:''}
     <div class="breakdown"><h3>${r.group===3?'Известные сведения':'Расчёт балла'}</h3>
     <div class="keyrow"><span>${r.fromCVSS?'Базовая оценка CVSS '+r.ref.version:'Оценка сканера'}</span><b>${num(r.score)}</b></div>${facts}
-    ${r.total!==null?`<div class="decision finalscore g${r.group}"><div><b>Итог из 18 баллов</b><p>${['От 13','От 7 до 12,9','Менее 7'][r.group]} баллов · место № ${r.rank}</p></div><strong>${num(r.total)}</strong></div>`:''}
+    ${r.pairBonus?pairBonusRow(r.pairBonus):''}
+    ${r.total!==null?`<div class="decision finalscore g${r.group}"><div><b>Итог из ${Engine.maxTotal} баллов</b><p>${['От 13 баллов','От 7 до 12,9 балла','Менее 7 баллов'][r.group]} · место № ${r.rank}</p></div><strong>${num(r.total)}</strong></div>`:''}
     </div><button class="link space" data-view="rules">Правила оценки ${ic('ArrowRight')}</button>`,false,'ShieldCheck');
   modal.dataset.rowIndex=String(idx);
 }

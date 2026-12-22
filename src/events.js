@@ -17,6 +17,7 @@ function importDialog(){
    <b>Сканер</b><code>${Engine.scanFields.join(';')}</code>
    <p>Дополнительно можно указать bdu_id, cve_id, cvss_score и cvss_version. Для поиска по справочнику достаточно одного BDU или CVE, в том числе в vuln_id. Если score пуст, берём подтверждённый или указанный в CSV балл CVSS с версией. Ссылку на ФСТЭК создаём по коду BDU.</p>
    <b>Паспорта</b><code>${Engine.sysFields.join(';')}</code>
+   <p>В поле critical укажите, критична ли система для продаж.</p>
    <p>score от 0 до 10, до одной цифры после запятой. Признаки — да / нет, 1 / 0 или true / false. Неизвестные значения остаются пустыми. Поле published необязательно. Пара client и system_id уникальна в паспортах.</p>
    <p>Подключение папки требует файлов «Сканер.csv» и «Паспорта.csv». Разовая загрузка обновляется вручную.</p></details>
    <div id="importError" role="alert" hidden></div>
@@ -56,14 +57,15 @@ function exportCSV(){
     'CVSS в CSV':r.source.cvss_score,'Версия в CSV':r.source.cvss_version,
     'Приоритет':groups[r.group],'Обоснование':r.explanation,'Описание':r.source.description,
     'Назначение':r.passport?.purpose,'Последствия простоя':r.passport?.downtime,
-    'Интернет':r.passport?.internet,'Критичная система':r.passport?.critical,'Персональные данные':r.passport?.personal_data,
-    'Способ опубликован':r.source.published,'№ записи сканера':r.idx+1,
+    'Доступно из интернета':r.passport?.internet,'Критично для продаж':r.passport?.critical,'Есть персональные данные':r.passport?.personal_data,
+    'Способ эксплуатации опубликован':r.source.published,
+    'Надбавка за сочетание факторов':r.pairBonus??'','№ записи сканера':r.idx+1,
     'Исходная оценка':r.source.score,'Где проверить':reviewHint(r)
   });
   const result=comparison?[simulation.old,simulation.modern].flatMap((plan,i)=>plan.selected.map((r,j)=>({
     'План':i?'Новая очередь':'По сканеру','Шаг':j+1,...base(r),
-    'Критичных интернет-систем до':simulation.before,'Критичных интернет-систем после':plan.after,
-    'Остаток срочных на критичной интернет-системе':plan.remaining.get(r.key)??''
+    'Критичных для продаж систем с доступом из интернета до':simulation.before,'Критичных для продаж систем с доступом из интернета после':plan.after,
+    'Остаток срочных задач на критичной для продаж системе с доступом из интернета':plan.remaining.get(r.key)??''
   }))):applyFilters().map(base);
   if(!result.length){toast('Нет записей для экспорта');return;}
   download(comparison?'Планы_на_неделю.csv':state.group===3?'На_уточнение.csv':'Очередь.csv',Engine.csv(result,Object.keys(result[0])));

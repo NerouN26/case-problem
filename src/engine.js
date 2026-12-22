@@ -4,13 +4,21 @@ const Engine = (() => {
   const scanFields = ['client','system_id','vuln_id','service','score','published','description'];
   const extendedFields = [...scanFields,...registry.fields,'bdu_url'];
   const sysFields = ['client','system_id','purpose','internet','personal_data','critical','downtime'];
-  const labels = ['До 72 часов','В течение месяца','Принять риск','Требуют уточнения'];
+  const labels = ['До 72 часов','В течение месяца','Зафиксированный риск','Требуют уточнения'];
   const weights = [
-    ['internet',3,'Доступ из интернета','Нет доступа из интернета'],
-    ['critical',2,'Критична для бизнеса','Не критична для бизнеса'],
+    ['internet',2,'Доступно из интернета','Нет доступа из интернета'],
+    ['critical',3,'Критично для продаж','Не критично для продаж'],
     ['published',2,'Способ эксплуатации опубликован','Нет опубликованного способа'],
-    ['personal_data',1,'Есть персональные данные','Нет персональных данных']
+    ['personal_data',4,'Есть персональные данные','Нет персональных данных']
   ];
+  // Надбавка вычисляется по двум признакам одной находки, отдельного поля CSV нет.
+  const pairRule = {
+    points:2,
+    label:'Доступ из интернета и опубликованный способ эксплуатации',
+    applies:flags=>flags.internet===true && flags.published===true
+  };
+  const maxBonus = weights.reduce((sum,[,points])=>sum+points,0) + pairRule.points;
+  const maxTotal = 10 + maxBonus;
   function fail(message){ throw new Error(message); }
   function csv(rows, fields){
     const encode = v => {
@@ -112,7 +120,7 @@ const Engine = (() => {
         flags.personal_data=flag(passport.personal_data);
         flags.critical=flag(passport.critical);
         if(flags.internet===null) reasons.push('Неизвестен доступ из интернета');
-        if(flags.critical===null) reasons.push('Неизвестна критичность для бизнеса');
+        if(flags.critical===null) reasons.push('Неизвестна критичность для продаж');
         if(flags.personal_data===null) reasons.push('Нет сведений о персональных данных');
       }
       if(s.client && s.system_id && s.vuln_id && s.service && score!==null){
@@ -138,13 +146,15 @@ const Engine = (() => {
     return rows.map(row=>{
       const {flags,score,reasons}=row;
       const points=weights.reduce((sum,[k,w])=>sum+(flags[k]===true?w:0),0);
-      const total=reasons.length ? null : Math.round(score*10+points*10)/10;
+      const pairBonus=reasons.length ? null : pairRule.applies(flags) ? pairRule.points : 0;
+      const total=reasons.length ? null : Math.round(score*10+(points+pairBonus)*10)/10;
       const group=total===null?3:total>=13?0:total>=7?1:2;
       const facts=weights.flatMap(([k,,yes,no])=>flags[k]===true?[yes]:flags[k]===false?[no]:[]);
+      if(pairBonus)facts.push('За сочетание доступа из интернета и публикации способа эксплуатации +'+pairBonus);
       const display=n=>n.toFixed(1).replace('.',',');
       const explanation=reasons.length?reasons.join('. ')+(row.related?'. Сравните с записью № '+row.related:''):
         [(row.fromCVSS?'CVSS '+row.ref.version+' · ':'Оценка ')+display(score),...facts,'Итог '+display(total)].join('. ');
-      return {...row,group,total,explanation};
+      return {...row,group,total,pairBonus,explanation};
     }).sort(priorityOrder);
   }
   function simulate(rows,limit=10){
@@ -167,6 +177,6 @@ const Engine = (() => {
     }
     return {monitored, before:monitored.size,urgent:urgent.length,old:evaluate(old),modern:evaluate(modern)};
   }
-  return {scanFields,extendedFields,sysFields,labels,weights,csv,parseCSV,rank,simulate};
+  return {scanFields,extendedFields,sysFields,labels,weights,pairRule,maxBonus,maxTotal,csv,parseCSV,rank,simulate};
 })();
 if(typeof module!=='undefined') module.exports=Engine;
